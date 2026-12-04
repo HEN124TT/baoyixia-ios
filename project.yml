@@ -1,0 +1,56 @@
+name: Baoyixia
+options:
+  bundleIdPrefix: com.renmax
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+targets:
+  Baoyixia:
+    type: application
+    platform: iOS
+    sources:
+      - path: Baoyixia
+        excludes:
+          - "Resources/Info.plist"
+          - "Resources/Baoyixia.entitlements"
+    info:
+      path: Baoyixia/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: 抱一下
+        CFBundleName: Baoyixia
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Automatic
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    entitlements:
+      path: Baoyixia/Resources/Baoyixia.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.renmax.baoyixia
+        PRODUCT_NAME: Baoyixia
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleDefault

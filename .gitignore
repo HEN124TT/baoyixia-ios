@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+
+# XcodeGen 生成的工程文件（工程由 project.yml 生成，不入库）
+*.xcodeproj/
+*.xcworkspace/
+
+# 依赖
+Pods/
+.swiftpm/
