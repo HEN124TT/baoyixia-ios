@@ -1,0 +1,83 @@
+name: iOS Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    name: Simulator screenshots (6.9")
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: |
+          brew update > /dev/null 2>&1 || true
+          brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Baoyixia.xcodeproj \
+            -scheme Baoyixia \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Capture screenshots
+        run: |
+          set -euo pipefail
+          DEV="iPhone 16 Pro Max"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+uds=[v['udid'] for k in d['devices'] for v in d['devices'][k] if v['name']=='$DEV']
+print(uds[0] if uds else '')
+")
+          echo "UDID=$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+
+          APP="build/dd/Build/Products/Debug-iphonesimulator/Baoyixia.app"
+          ls -la "$APP"
+          xcrun simctl install "$UDID" "$APP"
+
+          mkdir -p shots
+          for S in prepare hug coop; do
+            xcrun simctl terminate "$UDID" top.renmazuo.baoyixia || true
+            sleep 1
+            xcrun simctl launch "$UDID" top.renmazuo.baoyixia -byxStage "$S"
+            sleep 5
+            xcrun simctl io "$UDID" screenshot --type=png "shots/baoyixia-$S.png"
+            sips -g pixelWidth -g pixelHeight "shots/baoyixia-$S.png" | tail -2
+          done
+          ls -lh shots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: baoyixia-screenshots
+          path: shots/*.png
+          retention-days: 30
+
+      - name: Logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-logs
+          path: |
+            shots
+            build/dd/Logs
+          retention-days: 7
+          if-no-files-found: ignore

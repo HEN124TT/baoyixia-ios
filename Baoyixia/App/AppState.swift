@@ -125,7 +125,30 @@ final class AppState: ObservableObject {
         }
         try? await Task.sleep(nanoseconds: 420_000_000)   // 让 Splash 有一帧存在感
         isReady = true
+        #if DEBUG
+        applyDebugStageIfNeeded()                          // 仅模拟器出截图用，Release 包里不存在
+        #endif
     }
+
+    #if DEBUG
+    /// 截图机专用：`-byxStage prepare|home|hug|coop` 直接跳到指定页，跳过协议与登录。
+    private func applyDebugStageIfNeeded() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-byxStage"), i + 1 < args.count else { return }
+        agreed = true
+        Defaults.agreed = true
+        needsSignIn = false
+        Defaults.guestChosen = true
+        if userID.isEmpty { userID = "preview" }
+        switch args[i + 1] {
+        case "home": stage = .home
+        case "prepare": stage = .prepare
+        case "hug": startHug()
+        case "coop": startCoop()
+        default: break
+        }
+    }
+    #endif
 
     // MARK: - 协议
 
