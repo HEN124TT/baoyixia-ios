@@ -1,4 +1,4 @@
-name: iOS Build
+name: iOS Build & Upload
 
 on:
   push:
@@ -10,10 +10,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build (unsigned IPA)
+  release:
+    name: Signed archive → App Store Connect
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -32,7 +32,32 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for device (no code signing)
+      - name: Import certificate & provisioning profile
+        env:
+          DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.PROFILE_BASE64 }}
+          KEYCHAIN_PASS: byx-keychain-pass
+        run: |
+          set -euo pipefail
+          echo "$DIST_P12_BASE64" | python3 -c "import base64,sys;open('/tmp/dist.p12','wb').write(base64.b64decode(sys.stdin.read()))"
+          echo "$PROFILE_BASE64" | python3 -c "import base64,sys;open('/tmp/byx.mobileprovision','wb').write(base64.b64decode(sys.stdin.read()))"
+
+          security create-keychain -p "$KEYCHAIN_PASS" build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASS" build.keychain
+          security import /tmp/dist.p12 -k build.keychain -P "$DIST_P12_PASSWORD" -A -t cert -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" build.keychain
+
+          EXISTING=$(security list-keychains -d user | tr -d '"')
+          security list-keychains -d user -s build.keychain $EXISTING
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp /tmp/byx.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/byx.mobileprovision
+
+          security find-identity -v -p codesigning build.keychain
+
+      - name: Archive (manual signing)
         run: |
           set -o pipefail
           xcodebuild \
@@ -41,97 +66,69 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Baoyixia.xcarchive" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            archive
-
-      - name: Package unsigned IPA
-        run: |
-          APP="$RUNNER_TEMP/Baoyixia.xcarchive/Products/Applications/Baoyixia.app"
-          ls -la "$APP"
-          mkdir -p "$RUNNER_TEMP/Payload"
-          cp -R "$APP" "$RUNNER_TEMP/Payload/"
-          cd "$RUNNER_TEMP"
-          zip -qry "Baoyixia-unsigned.ipa" Payload
-          ls -lh "Baoyixia-unsigned.ipa"
-
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: Baoyixia-unsigned-ipa
-          path: ${{ runner.temp }}/Baoyixia-unsigned.ipa
-          retention-days: 30
-
-      - name: Upload build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-logs
-          path: |
-            ${{ runner.temp }}/Baoyixia.xcarchive
-            ~/Library/Logs/gym
-          retention-days: 7
-          if-no-files-found: ignore
-
-  # 有签名材料时（可选）：Archive 后直接上传 TestFlight
-  # 需要在仓库 Secrets 里配置：
-  #   BUILD_CERTIFICATE_BASE64   ← .p12 的 base64
-  #   P12_PASSWORD               ← .p12 密码
-  #   PROVISIONING_PROFILE_BASE64← .mobileprovision 的 base64
-  #   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_BASE64  ← App Store Connect API Key
-  signed:
-    name: Signed archive → TestFlight (optional)
-    if: ${{ github.event_name == 'workflow_dispatch' && vars.ENABLE_SIGNED == 'true' }}
-    runs-on: macos-15
-    timeout-minutes: 45
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate project
-        run: xcodegen generate
-
-      - name: Import certificate & profile
-        env:
-          CERT_B64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-          CERT_PWD: ${{ secrets.P12_PASSWORD }}
-          PROFILE_B64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
-        run: |
-          echo "$CERT_B64" | base64 -d > /tmp/cert.p12
-          security create-keychain -p actions build.keychain
-          security default-keychain -s build.keychain
-          security unlock-keychain -p actions build.keychain
-          security import /tmp/cert.p12 -k build.keychain -P "$CERT_PWD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k actions build.keychain
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "$PROFILE_B64" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/profile.mobileprovision
-
-      - name: Archive & export
-        run: |
-          xcodebuild -project Baoyixia.xcodeproj -scheme Baoyixia \
-            -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
             -archivePath build/Baoyixia.xcarchive \
-            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            DEVELOPMENT_TEAM=U8W72DUR54 \
             CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="Baoyixia AppStore" \
+            OTHER_CODE_SIGN_FLAGS="--keychain build.keychain" \
             archive
+
+      - name: Export IPA
+        run: |
           xcodebuild -exportArchive \
             -archivePath build/Baoyixia.xcarchive \
             -exportOptionsPlist ExportOptions.plist \
             -exportPath build/export \
             -allowProvisioningUpdates
+          ls -lh build/export
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Baoyixia-signed-ipa
+          path: |
+            build/export/Baoyixia.ipa
+            build/export/*.dSYM.zip
+          retention-days: 30
 
       - name: Upload to App Store Connect
         env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          set -uo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "$ASC_API_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+
+          echo "== 尝试 altool 上传 =="
+          if xcrun altool --upload-app -f build/export/Baoyixia.ipa -t ios \
+               --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose; then
+            echo "altool 上传成功"
+            exit 0
+          fi
+
+          echo "== altool 失败，回退 xcodebuild 直传 =="
           mkdir -p ~/private_keys
-          echo "${{ secrets.ASC_KEY_BASE64 }}" | base64 -d > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
-          xcrun altool --upload-app -f build/export/Baoyixia.ipa -t ios \
-            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          cp ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 ~/private_keys/
+          sed 's|<string>export</string>|<string>upload</string>|' ExportOptions.plist > /tmp/UploadOptions.plist
+          xcodebuild -exportArchive \
+            -archivePath build/Baoyixia.xcarchive \
+            -exportOptionsPlist /tmp/UploadOptions.plist \
+            -exportPath build/upload-tmp \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Collect logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build
+            ~/Library/Logs/gym
+          retention-days: 7
+          if-no-files-found: ignore
