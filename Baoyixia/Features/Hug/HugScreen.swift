@@ -2,220 +2,325 @@
 //  HugScreen.swift
 //  抱一下 · iOS
 //
-//  拥抱页：全屏画布 + 顶部那句旁白 + 底部两个动作。
-//  文字用真正的 SwiftUI Text（不是画在画布上），这样支持 Dynamic Type、VoiceOver 与复制。
+//  拥抱页：一整屏画，顶上只有一句旁白，下面只有两个动作——
+//  中间「递一句话」，右下「松开」。点画面会拍一下对方，摇手机会一起晃。
 //
 
 import SwiftUI
+import CoreMotion
+import QuartzCore
 
 struct HugScreen: View {
     @EnvironmentObject private var app: AppState
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var showCaption = false
-    @State private var showEnding = false
-    @State private var chosenScene: Int = 1
+    @State private var caption: String = ""
+    @State private var showSay = false
+    @State private var shownWord: String?
+    @State private var showWord = false
+    @State private var leaving = false
+    @State private var captionSeed = 0
 
-    private var spec: SceneSpec { SceneTable.spec(chosenScene) }
+    private var spec: SceneSpec { SceneTable.spec(app.currentScene) }
+
+    private let patLines = [
+        "（他拍了拍你的背。）", "（拍到第三下，他叹了口气。）", "（你拍了拍他，他没说话。）",
+        "（他把手放得更实了一点。）", "（你们谁也没动，只是拍了拍。）", "（他轻轻晃了一下。）",
+        "（你晃了晃，抱得更实了。）", "（他把下巴放在你肩上。）"
+    ]
 
     var body: some View {
         ZStack {
-            // 画布
-            HugCanvas(scene: chosenScene,
-                      me: UIImage(named: app.mySkin.id),
-                      partner: UIImage(named: app.partnerSkin.id),
-                      meSit: UIImage(named: app.mySkin.id + "_sit"),
-                      partnerSit: UIImage(named: app.partnerSkin.id + "_sit"))
+            HugCanvas(scene: app.currentScene,
+                      me: app.mySkin.image,
+                      partner: app.partnerSkin.image,
+                      meSit: app.mySkin.sitImage,
+                      partnerSit: app.partnerSkin.sitImage,
+                      mePet: app.myPet == Pet.none ? nil : app.myPet.image,
+                      partnerPet: app.partnerPet == Pet.none ? nil : app.partnerPet.image)
                 .ignoresSafeArea()
 
+            // 点一下画面 = 拍一下
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea()
+                .onTapGesture { pat() }
+
             VStack(spacing: 0) {
-                // 顶部旁白
-                captionBlock
-                    .padding(.top, 4)
-
+                captionBubble
+                    .padding(.top, 8)
                 Spacer(minLength: 0)
-
-                // 底部动作
-                bottomBar
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 16)
 
-            if showEnding {
-                endingOverlay
-                    .transition(.opacity)
-            }
-
-            // 顶部关闭（系统惯用的 ×）
-            VStack {
-                HStack {
+            // 递出去的那一句
+            if showWord, let w = shownWord {
+                VStack {
                     Spacer()
-                    Button {
-                        close()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 32, height: 32)
-                            .background(Circle().fill(.black.opacity(0.28)))
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("关闭")
+                    Text("你：\(w)")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Color(red: 0.35, green: 0.22, blue: 0.15))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(
+                            Capsule()
+                                .fill(Color(red: 1.0, green: 0.949, blue: 0.898))
+                                .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478), lineWidth: 1))
+                        )
+                        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                        .padding(.horizontal, 24)
+                    Spacer().frame(height: 190)
                 }
-                .padding(.trailing, 6)
-                Spacer()
+                .transition(.opacity)
+                .allowsHitTesting(false)
             }
-            .padding(.top, 2)
+
+            // 底部两个动作
+            VStack {
+                Spacer()
+                HStack(alignment: .bottom) {
+                    Spacer()
+
+                    Button {
+                        showSay = true
+                        Haptics.tap()
+                    } label: {
+                        Text("递一句话")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 11)
+                            .background(
+                                Capsule()
+                                    .fill(Color(red: 1.0, green: 0.933, blue: 0.855))
+                                    .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478), lineWidth: 1))
+                            )
+                            .shadow(color: .black.opacity(0.10), radius: 6, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("递一句话")
+
+                    Spacer()
+
+                    Button {
+                        leave()
+                    } label: {
+                        Text("松开")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color(red: 0.35, green: 0.32, blue: 0.30))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule()
+                                    .fill(Color(red: 0.98, green: 0.97, blue: 0.95).opacity(0.92))
+                                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.10), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("松开")
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 26)
+            }
         }
-        .statusBarHidden(false)
         .onAppear { enter() }
+        .onDisappear { stopShake() }
+        .sheet(isPresented: $showSay) {
+            SaySheet { text in
+                app.myWord = text
+                flashWord(text)
+            }
+            .presentationDetents([.height(260)])
+            .presentationDragIndicator(.visible)
+        }
     }
 
     // MARK: - 顶部旁白
 
-    private var captionBlock: some View {
-        VStack(spacing: 6) {
-            Text(spec.caption.isEmpty ? "（就这样站了一会儿。）" : spec.caption)
-                .font(.system(.title3, design: .serif))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .lineSpacing(4)
-                .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
-                .opacity(showCaption ? 1 : 0)
-                .offset(y: showCaption ? 0 : -6)
-
-            Text("第 \(chosenScene) 幕")
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.55))
-                .opacity(showCaption ? 1 : 0)
-        }
-        .padding(.horizontal, 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(spec.caption)
-    }
-
-    // MARK: - 底部
-
-    private var bottomBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                app.nextHug()
-                withAnimation(.easeInOut(duration: 0.35)) {
-                    chosenScene = app.currentScene
-                    showCaption = false
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    withAnimation(.easeOut(duration: 0.6)) { showCaption = true }
-                }
-                AudioPlayer.shared.startBGMScene()
-                Haptics.tap()
-            } label: {
-                Text("换一幕")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
+    private var captionBubble: some View {
+        Text(caption.isEmpty ? spec.caption : caption)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(Color(red: 0.28, green: 0.24, blue: 0.21))
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
             .background(
-                Capsule().fill(.black.opacity(0.30))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 1))
+                Capsule()
+                    .fill(Color(red: 1.0, green: 0.984, blue: 0.965).opacity(0.94))
+                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.10), lineWidth: 1))
             )
-
-            Button {
-                finish()
-            } label: {
-                Text("抱完了")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .background(Capsule().fill(Theme.accent))
-        }
-        .padding(.bottom, 6)
-    }
-
-    // MARK: - 结束遮罩
-
-    private var endingOverlay: some View {
-        ZStack {
-            Color.black.opacity(0.42).ignoresSafeArea()
-
-            VStack(spacing: 16) {
-                Text("抱完了")
-                    .font(.system(.title, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.white)
-
-                Text(endingLine)
-                    .font(.body)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-
-                VStack(spacing: 10) {
-                    Button {
-                        showEnding = false
-                        app.nextHug()
-                        chosenScene = app.currentScene
-                        AudioPlayer.shared.startBGMScene()
-                        Haptics.tap()
-                        withAnimation(.easeInOut(duration: 0.4)) { showCaption = true }
-                    } label: {
-                        Text("再抱一个")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(Theme.accent)
-
-                    Button("回去") { close() }
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .padding(.top, 4)
-            }
-            .padding(24)
-            .frame(maxWidth: 340)
-            .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(.white.opacity(0.18), lineWidth: 1)
-                    )
-            )
-            .padding(.horizontal, 28)
-        }
-    }
-
-    private var endingLine: String {
-        var lines = ["各走各的", "谁也没说话", "就这样吧"]
-        if app.partnerSkin.isSpecial { lines.append("刚才那个人，没看清脸") }
-        if chosenScene == 96 || chosenScene == 98 || chosenScene == 101 { lines.append("坐了一会儿，谁也没先起身") }
-        return lines.randomElement()!
+            .shadow(color: .black.opacity(0.10), radius: 8, y: 2)
+            .id(captionSeed)
+            .transition(.opacity)
+            .accessibilityLabel(caption.isEmpty ? spec.caption : caption)
     }
 
     // MARK: - 行为
 
     private func enter() {
-        chosenScene = app.currentScene == 0 ? SceneTable.randomScene() : app.currentScene
-        if reduceMotion {
-            showCaption = true
-        } else {
-            withAnimation(.easeOut(duration: 0.8).delay(0.25)) { showCaption = true }
+        if app.currentScene == 0 { app.rerollSceneOnly() }
+        caption = spec.caption
+        captionSeed += 1
+        startShake()
+    }
+
+    private func pat() {
+        guard !leaving else { return }
+        Haptics.tap()
+        caption = patLines.randomElement() ?? spec.caption
+        captionSeed += 1
+    }
+
+    private func shake() {
+        guard !leaving else { return }
+        Haptics.heavy()
+        caption = ["（两个人一起晃了一下。）", "（他笑了一下，没出声。）", "（差点站不稳，抱得更紧了。）"].randomElement()!
+        captionSeed += 1
+    }
+
+    private func flashWord(_ text: String) {
+        shownWord = text
+        withAnimation(.easeOut(duration: 0.25)) { showWord = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            withAnimation(.easeInOut(duration: 0.6)) { showWord = false }
         }
     }
 
-    private func finish() {
+    private func leave() {
+        guard !leaving else { return }
+        leaving = true
         Haptics.success()
-        withAnimation(.easeInOut(duration: 0.3)) { showEnding = true }
+        app.endHug()
     }
 
-    private func close() {
-        AudioPlayer.shared.startBGMMenu()
-        dismiss()
+    // MARK: - 摇一摇
+
+    private static let motion = CMMotionManager()
+    private static var detector: ShakeDetector?
+
+    private func startShake() {
+        guard !reduceMotion, Self.motion.isAccelerometerAvailable else { return }
+        let d = ShakeDetector { [self] in shake() }
+        Self.detector = d
+        Self.motion.accelerometerUpdateInterval = 0.05
+        Self.motion.startAccelerometerUpdates(to: OperationQueue.main) { data, _ in
+            guard let data else { return }
+            d.feed(acceleration: data.acceleration)
+        }
+    }
+
+    private func stopShake() {
+        Self.motion.stopAccelerometerUpdates()
+        Self.detector = nil
+    }
+}
+
+// MARK: - 摇一摇判定（加速度突变 > 3.4，800ms 冷却）
+
+final class ShakeDetector {
+    private let onShake: () -> Void
+    private var last: CFTimeInterval = 0
+    private var prev: (Double, Double, Double) = (0, 0, 0)
+    private var primed = false
+
+    init(onShake: @escaping () -> Void) { self.onShake = onShake }
+
+    func feed(acceleration a: CMAcceleration) {
+        defer { prev = (a.x, a.y, a.z) }
+        guard primed else { primed = true; return }
+
+        let dx = a.x - prev.0, dy = a.y - prev.1, dz = a.z - prev.2
+        let jump = sqrt(dx * dx + dy * dy + dz * dz)
+        guard jump > 0.28 else { return }          // 0.28 约等于 3.4 m/s² 的突变
+
+        let now = CACurrentMediaTime()
+        guard now - last > 0.8 else { return }
+        last = now
+        onShake()
+    }
+}
+
+// MARK: - 递一句话
+
+struct SaySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    let onSend: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("递一句话")
+                .font(.headline)
+
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text("写一句就好，20 字以内")
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 8)
+                        .padding(.leading, 5)
+                        .allowsHitTesting(false)
+                }
+                TextField("", text: $text, axis: .vertical)
+                    .font(.subheadline)
+                    .lineLimit(2...3)
+                    .focused($focused)
+                    .onChange(of: text) { _, new in
+                        if new.count > SayGuard.maxLength {
+                            text = String(new.prefix(SayGuard.maxLength))
+                        }
+                        error = nil
+                    }
+                    .padding(8)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Theme.card)
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Theme.hairline, lineWidth: 1))
+            )
+
+            HStack {
+                Text("\(text.count)/\(SayGuard.maxLength)")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                if let error {
+                    Text(error)
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                }
+            }
+
+            Button {
+                if let reason = SayGuard.check(text) {
+                    error = reason
+                    Haptics.heavy()
+                    return
+                }
+                onSend(text.trimmingCharacters(in: .whitespacesAndNewlines))
+                Haptics.success()
+                dismiss()
+            } label: {
+                Text("递给他")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.roundedRectangle(radius: 14))
+            .tint(Theme.accent)
+            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .onAppear { focused = true }
     }
 }

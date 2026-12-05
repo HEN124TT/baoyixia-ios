@@ -26,6 +26,15 @@ final class CanvasView: UIView {
     var partnerImage: UIImage?
     var meSit: UIImage?
     var partnerSit: UIImage?
+    var mePetImage: UIImage?
+    var partnerPetImage: UIImage?
+
+    /// 摇一摇时的整体晃动（0.45 秒衰减）
+    private var shakeStart: CFTimeInterval = -10
+    func shake() {
+        shakeStart = CACurrentMediaTime()
+        setNeedsDisplay()
+    }
 
     /// 是否循环播放动效
     var animated: Bool = true {
@@ -103,34 +112,54 @@ final class CanvasView: UIView {
         let aw = width(of: picA, height: thA)
         let bw = width(of: picB, height: thB)
 
+        // 排版兜底（与安卓 1.0.22 同规则）：两个人加起来不许超过一屏，单个也不许高过半屏
+        // 外星人这类又宽又圆的立绘，原来会糊住整块屏幕、把对方压没
+        var fitA = thA, fitB = thB, fitAw = aw, fitBw = bw
+        let room = w * 0.94
+        if fitAw + fitBw > room {
+            let k = room / (fitAw + fitBw)
+            fitA *= k; fitB *= k; fitAw *= k; fitBw *= k
+        }
+        let maxTH = h * 0.50
+        if fitA > maxTH { fitAw *= maxTH / fitA; fitA = maxTH }
+        if fitB > maxTH { fitBw *= maxTH / fitB; fitB = maxTH }
+
         var gapK: CGFloat = 0.30
         if scene == 64 { gapK = 0.22 }
         if sit { gapK = 0.42 }
-        let minW = min(aw, bw)
+        let minW = min(fitAw, fitBw)
         let cx = w / 2
         let ax = cx - minW * gapK
         let bx = cx + minW * gapK
 
         if sit {
             drawSitBase(ctx, w: w, h: h, ax: ax, bx: bx, botA: botA, botB: botB,
-                        thA: thA, thB: thB, aw: aw, bw: bw)
+                        thA: fitA, thB: fitB, aw: fitAw, bw: fitBw)
         }
 
         // 轻微呼吸（幅度很小，避免"一上一下"的假交互）
         let bobA = sin(t / 1.9) * h * 0.0035
         let bobB = sin(t / 2.2 + 1.1) * h * 0.0035
 
-        drawPerson(ctx, image: picA, x: ax, bottom: botA + bobA, height: thA, width: aw,
+        // 摇一摇：整体左右晃一下
+        let since = CGFloat(CACurrentMediaTime() - shakeStart)
+        let sway: CGFloat = since < 0.45 ? sin(since * 34) * w * 0.012 * (1 - since / 0.45) : 0
+
+        drawPerson(ctx, image: picA, x: ax + sway, bottom: botA + bobA, height: fitA, width: fitAw,
                    lean: spec.leanA, flip: false, sit: sit)
-        drawPerson(ctx, image: picB, x: bx, bottom: botB + bobB, height: thB, width: bw,
+        drawPerson(ctx, image: picB, x: bx + sway, bottom: botB + bobB, height: fitB, width: fitBw,
                    lean: spec.leanB, flip: true, sit: sit)
+
+        // 宠物（只在提到宠物的那些场景里出现，站在主人脚边）
+        drawPets(ctx, w: w, h: h, ax: ax + sway, bx: bx + sway,
+                 botA: botA, botB: botB, aw: fitAw, bw: fitBw, thA: fitA, thB: fitB)
 
         // —— 场景小动效 ——
         drawSceneMotion(ctx, t: t, w: w, h: h, ax: ax, bx: bx, botA: botA, botB: botB,
-                        thA: thA, thB: thB, aw: aw, bw: bw)
+                        thA: fitA, thB: fitB, aw: fitAw, bw: fitBw)
 
         // —— 中间那颗心 ——
-        drawHeart(ctx, t: t, w: w, h: h, cx: cx, cy: min(botA, botB) - min(thA, thB) * 0.56)
+        drawHeart(ctx, t: t, w: w, h: h, cx: cx, cy: min(botA, botB) - min(fitA, fitB) * 0.56)
 
         // —— 顶部渐隐，保证文字永远看得清 ——
         drawTopScrim(ctx, w: w, h: h)
@@ -306,6 +335,41 @@ final class CanvasView: UIView {
                                    end: CGPoint(x: x0, y: y1), options: [])
             ctx.restoreGState()
         }
+    }
+
+    // MARK: - 宠物
+
+    /// 只在「画面里真的有宠物」的场景出现，别每一幕都塞两只，会很吵
+    private let petScenes: Set<Int> = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+                                       20, 21, 22, 23, 24, 30, 31, 37, 38, 99]
+
+    private func drawPets(_ ctx: CGContext, w: CGFloat, h: CGFloat,
+                          ax: CGFloat, bx: CGFloat, botA: CGFloat, botB: CGFloat,
+                          aw: CGFloat, bw: CGFloat, thA: CGFloat, thB: CGFloat) {
+        guard petScenes.contains(scene) else { return }
+        let ph = min(h * 0.15, h * 0.20)
+
+        if let img = mePetImage {
+            let pw = width(of: img, height: ph)
+            let x = min(max(pw / 2 + 6, ax + aw * 0.28), w - pw / 2 - 6)
+            drawPet(ctx, image: img, x: x, bottom: min(h - 2, botA + 2), height: ph, flip: false)
+        }
+        if let img = partnerPetImage {
+            let pw = width(of: img, height: ph)
+            let x = min(max(pw / 2 + 6, bx - bw * 0.28), w - pw / 2 - 6)
+            drawPet(ctx, image: img, x: x, bottom: min(h - 2, botB + 2), height: ph, flip: true)
+        }
+    }
+
+    private func drawPet(_ ctx: CGContext, image: UIImage?, x: CGFloat, bottom: CGFloat,
+                         height: CGFloat, flip: Bool) {
+        guard let image else { return }
+        let wd = width(of: image, height: height)
+        ctx.saveGState()
+        ctx.translateBy(x: x, y: bottom)
+        if flip { ctx.scaleBy(x: -1, y: 1) }
+        image.draw(in: CGRect(x: -wd / 2, y: -height, width: wd, height: height))
+        ctx.restoreGState()
     }
 
     // MARK: - 场景小动效（按场景号，只做"点睛"，不喧宾夺主）

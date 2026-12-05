@@ -2,29 +2,51 @@
 //  AppState.swift
 //  抱一下 · iOS
 //
-//  全局状态：登录态、自己的角色、配对对象、当前场景。
-//  登录只走 Sign in with Apple，不做注册；也可以「先随便逛逛」进游客态。
+//  全局状态：协议 → 登录 → 首页 → 选角色/选宠物 → 拥抱 / 合玩。
+//  首版按「本机模式」运行：配对对象、场景、宠物都在本机随机出来，
+//  不依赖服务端，审核机和离线都能完整走完一整套。
 //
 
 import Foundation
 import SwiftUI
 import UIKit
 
-/// 一组可选角色（上排女生 / 下排男生 / 特殊角色）
+/// 可选角色
 struct Skin: Identifiable, Hashable {
     let id: String          // 资源名，如 "f1"
     let name: String        // 展示名
     let isSpecial: Bool
 
     var image: UIImage? { UIImage(named: id) }
+    var sitImage: UIImage? { UIImage(named: id + "_sit") }
+}
+
+/// 可选宠物
+struct Pet: Identifiable, Hashable {
+    let id: String          // 资源名，如 "cat"
+    let name: String
+
+    var image: UIImage? { UIImage(named: id) }
+
+    static let none = Pet(id: "none", name: "不带")
+}
+
+/// 当前在哪一屏（用状态机而不是层层 present，返回路径更短，不容易卡住）
+enum Stage: Equatable {
+    case home
+    case prepare
+    case hug
+    case coop
 }
 
 @MainActor
 final class AppState: ObservableObject {
 
-    // MARK: - 生命周期
+    // MARK: - 启动
 
     @Published var isReady = false
+    /// 首启协议页是否已同意
+    @Published var agreed = false
     /// 还没有身份（既没登录、也没选游客）→ 显示登录页
     @Published var needsSignIn = true
 
@@ -37,9 +59,9 @@ final class AppState: ObservableObject {
 
     // MARK: - 选择
 
-    @Published var mySkin: Skin = Skin(id: "f8", name: "她", isSpecial: false)
+    @Published var mySkin: Skin = Skin(id: "f8", name: "校服", isSpecial: false)
+    @Published var myPet: Pet = Pet.none
 
-    /// 上排：女生；下排：男生；特殊角色从 bottom 里换
     let topRow: [Skin] = [
         Skin(id: "f1", name: "护士", isSpecial: false),
         Skin(id: "f2", name: "围裙", isSpecial: false),
@@ -65,29 +87,52 @@ final class AppState: ObservableObject {
         Skin(id: "myst", name: "神秘人", isSpecial: true)
     ]
 
+    let pets: [Pet] = [
+        Pet(id: "cat", name: "猫"),
+        Pet(id: "dog", name: "狗"),
+        Pet(id: "alienpet", name: "小外星人"),
+        Pet(id: "robotpet", name: "小机器人"),
+        Pet(id: "mouse", name: "小老鼠"),
+        Pet(id: "ghost", name: "小鬼"),
+        Pet(id: "xueren", name: "雪人")
+    ]
+
     // MARK: - 当前一次拥抱
 
+    @Published var stage: Stage = .home
     @Published var currentScene: Int = 0
-    @Published var partnerSkin: Skin = Skin(id: "m8", name: "他", isSpecial: false)
+    @Published var partnerSkin: Skin = Skin(id: "m8", name: "外套", isSpecial: false)
+    @Published var partnerPet: Pet = Pet.none
+    /// 本次抱完写下的那一句（只有本方，本机模式不会有人回）
+    @Published var myWord: String = ""
+
+    var allSkins: [Skin] { topRow + bottomRow }
 
     // MARK: - 启动
 
     func bootstrap() async {
-        // 恢复上次的身份（Keychain 里只存一个随机 uid，不存任何隐私）
+        agreed = Defaults.agreed
         if let saved = IdentityStore.load() {
             userID = saved
             isGuest = true
             needsSignIn = Defaults.guestChosen ? false : true
         }
-        // 首次进入给一个自己被选中的默认角色
         if let savedSkin = Defaults.mySkin, let s = allSkins.first(where: { $0.id == savedSkin }) {
             mySkin = s
+        }
+        if let savedPet = Defaults.myPet {
+            myPet = pets.first(where: { $0.id == savedPet }) ?? Pet.none
         }
         try? await Task.sleep(nanoseconds: 420_000_000)   // 让 Splash 有一帧存在感
         isReady = true
     }
 
-    var allSkins: [Skin] { topRow + bottomRow }
+    // MARK: - 协议
+
+    func acceptAgreement() {
+        agreed = true
+        Defaults.agreed = true
+    }
 
     // MARK: - 登录 / 游客
 
@@ -126,9 +171,10 @@ final class AppState: ObservableObject {
         isGuest = false
         needsSignIn = true
         Defaults.guestChosen = false
+        stage = .home
     }
 
-    // MARK: - 选择角色
+    // MARK: - 选择
 
     func select(_ skin: Skin) {
         guard skin.id != mySkin.id else { return }
@@ -137,9 +183,15 @@ final class AppState: ObservableObject {
         Haptics.tap()
     }
 
-    // MARK: - 开始一次拥抱
+    func selectPet(_ pet: Pet) {
+        myPet = pet
+        Defaults.myPet = pet.id
+        Haptics.tap()
+    }
 
-    /// 选一个配对对象：排除自己；神秘人出现概率低（约 8%）
+    // MARK: - 选配对对象
+
+    /// 排除自己；神秘人出现概率低（约 8%）
     func pickPartner() -> Skin {
         if Bool.random(probability: 0.08), let myst = bottomRow.first(where: { $0.isSpecial }) {
             return myst
@@ -148,15 +200,42 @@ final class AppState: ObservableObject {
         return pool.randomElement() ?? bottomRow[0]
     }
 
-    func beginHug() {
+    func pickPartnerPet() -> Pet {
+        guard Bool.random(probability: 0.35) else { return Pet.none }
+        return pets.randomElement() ?? Pet.none
+    }
+
+    // MARK: - 开始
+
+    func startHug() {
         currentScene = SceneTable.randomScene()
         partnerSkin = pickPartner()
+        partnerPet = pickPartnerPet()
+        myWord = ""
+        stage = .hug
         AudioPlayer.shared.startBGMScene()
+    }
+
+    func startCoop() {
+        stage = .coop
+        AudioPlayer.shared.startBGMScene()
+    }
+
+    func endHug() {
+        stage = .home
+        AudioPlayer.shared.startBGMMenu()
     }
 
     func nextHug() {
         currentScene = SceneTable.randomScene()
         partnerSkin = pickPartner()
+        partnerPet = pickPartnerPet()
+        myWord = ""
+    }
+
+    /// 换一幕（拥抱页摇一摇、点画面都会用）
+    func rerollSceneOnly() {
+        currentScene = SceneTable.randomScene()
     }
 }
 
@@ -171,6 +250,11 @@ extension Bool {
 enum Defaults {
     private static let d = UserDefaults.standard
 
+    static var agreed: Bool {
+        get { d.bool(forKey: "bx.agreed") }
+        set { d.set(newValue, forKey: "bx.agreed") }
+    }
+
     static var guestChosen: Bool {
         get { d.bool(forKey: "bx.guestChosen") }
         set { d.set(newValue, forKey: "bx.guestChosen") }
@@ -179,6 +263,11 @@ enum Defaults {
     static var mySkin: String? {
         get { d.string(forKey: "bx.mySkin") }
         set { d.set(newValue, forKey: "bx.mySkin") }
+    }
+
+    static var myPet: String? {
+        get { d.string(forKey: "bx.myPet") }
+        set { d.set(newValue, forKey: "bx.myPet") }
     }
 
     static var serverBase: String {
@@ -205,6 +294,11 @@ enum Haptics {
     static func success() {
         #if canImport(UIKit)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
+    static func heavy() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         #endif
     }
 }

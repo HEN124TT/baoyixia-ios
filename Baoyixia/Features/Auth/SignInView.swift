@@ -15,6 +15,8 @@ struct SignInView: View {
     @EnvironmentObject private var app: AppState
     @State private var errorText: String?
     @State private var busy = false
+    @State private var showAgreement = false
+    @State private var showPrivacy = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -92,6 +94,15 @@ struct SignInView: View {
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 2)
+
+                HStack(spacing: 4) {
+                    Button("用户协议") { showAgreement = true }
+                    Text("·").foregroundStyle(.tertiary)
+                    Button("隐私政策") { showPrivacy = true }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 18)
@@ -102,6 +113,8 @@ struct SignInView: View {
                 ProgressView().padding(.top, 8)
             }
         }
+        .sheet(isPresented: $showAgreement) { LegalSheet(kind: .agreement) }
+        .sheet(isPresented: $showPrivacy) { LegalSheet(kind: .privacy) }
     }
 
     @Environment(\.colorScheme) private var colorScheme

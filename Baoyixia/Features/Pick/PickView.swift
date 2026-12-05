@@ -1,106 +1,170 @@
 //
-//  PickView.swift
+//  PrepareView.swift
 //  抱一下 · iOS
 //
-//  选人页：两行横滑（上排女生 / 下排男生），底部一颗「抱一下」。
-//  交互全部走系统惯用手势：横向 ScrollView 滑动 + 点按选中 + 长按预览。
+//  两步：先选自己（两行横滑：她 / 他 + 神秘人），再选宠物（一格一格）。
+//  宠物页顶部那句「带上我，我也想抱抱」，就是它自己开口要跟来。
 //
 
 import SwiftUI
 
-struct PickView: View {
+struct PrepareView: View {
     @EnvironmentObject private var app: AppState
-    @State private var showHug = false
-    @State private var showAbout = false
+
+    private enum Step { case role, pet }
+    @State private var step: Step = .role
+    @State private var invitationOn = true
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Spacer(minLength: 6)
-            rows
-            Spacer(minLength: 6)
-            startButton
+            topBar
+
+            if step == .role {
+                rolePage
+            } else {
+                petPage
+            }
+
+            bottomBar
         }
         .background(Theme.pageBackground.ignoresSafeArea())
-        .fullScreenCover(isPresented: $showHug) {
-            HugScreen()
-                .environmentObject(app)
-        }
-        .sheet(isPresented: $showAbout) {
-            AboutSheet()
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .onAppear {
-            AudioPlayer.shared.startBGMMenu()
-        }
+        .onAppear { invitationOn = true }
     }
 
     // MARK: - 顶部
 
-    private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("抱一下")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                Text(app.isGuest ? "游客 · 配对只在本机" : "已用 Apple 账号登录")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+    private var topBar: some View {
+        HStack {
+            Button {
+                if step == .pet {
+                    withAnimation(.easeInOut(duration: 0.22)) { step = .role }
+                } else {
+                    app.stage = .home
+                }
+                Haptics.tap()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(step == .pet ? "返回选角色" : "返回首页")
 
             Spacer()
 
-            Menu {
-                Button("关于抱一下") { showAbout = true }
-                Button(app.isGuest ? "用 Apple 登录" : "退出登录", role: app.isGuest ? nil : .destructive) {
-                    if app.isGuest {
-                        app.needsSignIn = true
-                    } else {
-                        app.signOut()
+            Text(step == .role ? "选一个自己" : "带一个宠物")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+    }
+
+    // MARK: - 选角色
+
+    private var rolePage: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            VStack(spacing: 16) {
+                SkinRow(title: "她", skins: app.topRow, selected: app.mySkin, onSelect: app.select)
+                SkinRow(title: "他", skins: app.bottomRow, selected: app.mySkin, onSelect: app.select)
+            }
+            Spacer(minLength: 8)
+        }
+        .transition(.opacity)
+    }
+
+    // MARK: - 选宠物
+
+    private var petPage: some View {
+        VStack(spacing: 0) {
+            // 它自己开口
+            if invitationOn {
+                Text("带上我，我也想抱抱")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(
+                        Capsule()
+                            .fill(Color(red: 1.0, green: 0.933, blue: 0.855))
+                            .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478), lineWidth: 1))
+                    )
+                    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+                    .padding(.top, 6)
+                    .transition(.opacity)
+                    .accessibilityLabel("宠物说：带上我，我也想抱抱")
+            }
+
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+                    ForEach(app.pets) { pet in
+                        PetCard(pet: pet, isSelected: pet.id == app.myPet.id) {
+                            app.selectPet(pet)
+                            invitationOn = false
+                        }
                     }
                 }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 22, weight: .regular))
-                    .frame(width: 44, height: 44)      // 44pt 触控区
-                    .contentShape(Rectangle())
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
             }
-            .accessibilityLabel("更多")
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .transition(.opacity)
     }
 
-    // MARK: - 两行选人
+    // MARK: - 底部
 
-    private var rows: some View {
-        VStack(spacing: 14) {
-            SkinRow(title: "她", skins: app.topRow, selected: app.mySkin, onSelect: app.select)
-            SkinRow(title: "他", skins: app.bottomRow, selected: app.mySkin, onSelect: app.select)
-        }
-    }
-
-    // MARK: - 开始
-
-    private var startButton: some View {
+    private var bottomBar: some View {
         VStack(spacing: 10) {
-            Button {
-                app.beginHug()
-                Haptics.tap()
-                showHug = true
-            } label: {
-                Text("抱一下")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 16))
-            .tint(Theme.accent)
-            .accessibilityHint("随机匹配一个陌生人，一起进入一个场景")
+            if step == .role {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.22)) { step = .pet }
+                    Haptics.tap()
+                } label: {
+                    Text("下一步")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 16))
+                .tint(Theme.accent)
 
-            Text("配到谁、去什么地方，都是随机的")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+                Button("就这样，不带宠物") {
+                    app.selectPet(Pet.none)
+                    Haptics.tap()
+                    app.startHug()
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 34)
+            } else {
+                Button {
+                    Haptics.tap()
+                    app.startHug()
+                } label: {
+                    Text(app.myPet == Pet.none ? "就这样去抱" : "带上 \(app.myPet.name)，去抱")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 16))
+                .tint(Theme.accent)
+
+                Button("先不带") {
+                    app.selectPet(Pet.none)
+                    Haptics.tap()
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 34)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
@@ -109,7 +173,7 @@ struct PickView: View {
 
 // MARK: - 一行角色卡
 
-private struct SkinRow: View {
+struct SkinRow: View {
     let title: String
     let skins: [Skin]
     let selected: Skin
@@ -185,51 +249,42 @@ private struct SkinCard: View {
     }
 }
 
-// MARK: - 关于
+// MARK: - 宠物卡
 
-private struct AboutSheet: View {
-    @Environment(\.dismiss) private var dismiss
+private struct PetCard: View {
+    let pet: Pet
+    let isSelected: Bool
+    let action: () -> Void
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack(spacing: 12) {
-                        InfinityMark().frame(width: 54, height: 34)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("抱一下").font(.headline)
-                            Text("版本 1.0.0").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(isSelected ? Theme.accent.opacity(0.10) : Theme.card)
+                    if let img = pet.image {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFit()
+                            .padding(6)
                     }
-
-                    Text("和陌生人抱一下，然后各走各的。没有聊天记录，不露脸，不填资料。免费，没有内购，没有广告。")
-                        .font(.body)
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("所有画面都是程序实时绘制的插画", systemImage: "paintbrush.pointed")
-                        Label("不做用户画像，不做个性化推荐", systemImage: "hand.raised.slash")
-                        Label("不收集通讯录、定位、照片", systemImage: "lock.shield")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                    Text("人马座（温岭石塘人马座软件工作室）")
-                        .font(.footnote)
-                        .foregroundStyle(.tertiary)
                 }
-                .padding(20)
+                .frame(height: 96)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(isSelected ? Theme.accent : Theme.hairline,
+                                      lineWidth: isSelected ? 2 : 1)
+                )
+
+                Text(pet.name)
+                    .font(.caption2)
+                    .foregroundStyle(isSelected ? Theme.accent : .secondary)
+                    .lineLimit(1)
             }
-            .background(Theme.pageBackground)
-            .navigationTitle("关于")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(pet.name)
+        .accessibilityAddTraits(isSelected ? AccessibilityTraits.isSelected : AccessibilityTraits())
     }
 }

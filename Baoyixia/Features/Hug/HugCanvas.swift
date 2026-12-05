@@ -14,6 +14,8 @@ struct HugCanvas: UIViewRepresentable {
     let partner: UIImage?
     let meSit: UIImage?
     let partnerSit: UIImage?
+    var mePet: UIImage? = nil
+    var partnerPet: UIImage? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -28,6 +30,8 @@ struct HugCanvas: UIViewRepresentable {
         v.partnerImage = partner
         v.meSit = meSit
         v.partnerSit = partnerSit
+        v.mePetImage = mePet
+        v.partnerPetImage = partnerPet
         v.animated = !reduceMotion
         if v.scene != scene { v.scene = scene }
         v.setNeedsDisplay()

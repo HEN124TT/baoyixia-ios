@@ -2,7 +2,7 @@
 //  BaoyixiaApp.swift
 //  抱一下 · iOS
 //
-//  App 入口。状态由 AppState 统一持有，首屏根据登录态决定进 SignInView 还是 PickView。
+//  App 入口。首屏顺序：协议 → 登录/游客 → 首页 → 选角色/宠物 → 拥抱 / 一起玩。
 //
 
 import SwiftUI
@@ -34,11 +34,14 @@ struct RootView: View {
             Theme.pageBackground.ignoresSafeArea()
 
             if app.isReady {
-                if app.needsSignIn {
+                if !app.agreed {
+                    AgreementView()
+                        .transition(.opacity)
+                } else if app.needsSignIn {
                     SignInView()
                         .transition(.opacity)
                 } else {
-                    PickView()
+                    stageView
                         .transition(.opacity)
                 }
             } else {
@@ -47,7 +50,23 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: app.isReady)
         .animation(.easeInOut(duration: 0.35), value: app.needsSignIn)
+        .animation(.easeInOut(duration: 0.35), value: app.agreed)
+        .animation(.easeInOut(duration: 0.30), value: app.stage)
         .task { await app.bootstrap() }
+    }
+
+    @ViewBuilder
+    private var stageView: some View {
+        switch app.stage {
+        case .home:
+            HomeView()
+        case .prepare:
+            PrepareView()
+        case .hug:
+            HugScreen()
+        case .coop:
+            CoopScreen()
+        }
     }
 }
 

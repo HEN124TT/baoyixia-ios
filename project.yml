@@ -33,14 +33,22 @@ targets:
         CFBundleName: Baoyixia
         CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
+        CFBundleLocalizations:
+          - zh-Hans
+        LSApplicationCategoryType: public.app-category.lifestyle
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Automatic
         ITSAppUsesNonExemptEncryption: false
+        NSMotionUsageDescription: 摇一摇时用来感应你的动作，只在拥抱页使用，不会上传。
         NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true
+          NSAllowsArbitraryLoads: false
+          NSExceptionDomains:
+            renmazuo.top:
+              NSExceptionAllowsInsecureHTTPLoads: false
+              NSIncludesSubdomains: true
     entitlements:
       path: Baoyixia/Resources/Baoyixia.entitlements
     settings:
