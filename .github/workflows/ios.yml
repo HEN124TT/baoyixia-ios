@@ -10,7 +10,7 @@ concurrency:
 jobs:
   release:
     name: Signed archive → App Store Connect
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
 
     steps:
@@ -130,3 +130,4 @@ jobs:
             ~/Library/Logs/gym
           retention-days: 7
           if-no-files-found: ignore
+
