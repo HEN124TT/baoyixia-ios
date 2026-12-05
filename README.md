@@ -2,7 +2,7 @@
 
 陌生人的一次性拥抱。这是 **苹果（iOS）版**，与安卓版同一产品、同一套美术素材，交互按安卓 1.0.22 的口径对齐。
 
-- Bundle ID：`top.renmazuo.baoyixia-ios`
+- Bundle ID：`top.renmazuo.baoyixia`
 - 最低系统：iOS 17.0（仅 iPhone 竖屏）
 - 框架：Swift 5 + SwiftUI + CoreGraphics（无第三方依赖）
 - 登录：**Sign in with Apple**，不做注册；也可以「先随便逛逛」
@@ -133,5 +133,6 @@ Xcode → Product → Archive → Distribute App → App Store Connect → Uploa
 - [ ] VoiceOver 能读出旁白与每个按钮
 - [ ] 隐私页「删除我的账号数据」点一下真的清干净
 - [ ] 设置里能看到备案号与联系邮箱
+
 
 

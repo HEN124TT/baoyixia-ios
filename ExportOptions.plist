@@ -18,8 +18,9 @@
 	<true/>
 	<key>provisioningProfiles</key>
 	<dict>
-		<key>top.renmazuo.baoyixia-ios</key>
+		<key>top.renmazuo.baoyixia</key>
 		<string>Baoyixia AppStore</string>
 	</dict>
 </dict>
 </plist>
+
