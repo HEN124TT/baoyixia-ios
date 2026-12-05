@@ -33,7 +33,10 @@ struct LegalTextView: View {
 
 /// 弹出的协议 / 隐私页
 struct LegalSheet: View {
-    enum Kind { case agreement, privacy }
+    enum Kind: String, Identifiable {
+        case agreement, privacy
+        var id: String { rawValue }
+    }
     let kind: Kind
 
     @Environment(\.dismiss) private var dismiss

@@ -12,8 +12,8 @@ struct SettingsView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showAgreement = false
-    @State private var showPrivacy = false
+    @State private var legal: LegalSheet.Kind?
+    
     @State private var showDeleteConfirm = false
     @State private var deleted = false
 
@@ -27,8 +27,8 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Button("用户协议") { showAgreement = true }
-                    Button("隐私政策") { showPrivacy = true }
+                    Button("用户协议") { legal = .agreement }
+                    Button("隐私政策") { legal = .privacy }
                 } header: {
                     Text("条款")
                 }
@@ -80,12 +80,7 @@ struct SettingsView: View {
                     Button("完成") { dismiss() }
                 }
             }
-            .sheet(isPresented: $showAgreement) {
-                LegalSheet(kind: .agreement)
-            }
-            .sheet(isPresented: $showPrivacy) {
-                LegalSheet(kind: .privacy)
-            }
+            .sheet(item: $legal) { kind in LegalSheet(kind: kind) }
             .confirmationDialog("确定删除？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
                 Button("删除", role: .destructive) { deleteAll() }
                 Button("先不删", role: .cancel) {}
