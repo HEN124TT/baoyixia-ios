@@ -127,6 +127,21 @@ struct HugScreen: View {
         }
         .onAppear { enter() }
         .onDisappear { stopShake() }
+        .edgeBack { leave() }
+        .overlay(alignment: .topLeading) {
+            Button {
+                leave()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("返回首页")
+            .padding(.leading, 8)
+            .padding(.top, 4)
+        }
         .sheet(isPresented: $showSay) {
             SaySheet { text in
                 app.myWord = text

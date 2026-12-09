@@ -54,8 +54,6 @@ final class AppState: ObservableObject {
 
     @Published var isGuest = false
     @Published var userID: String = ""
-    @Published var displayName: String = ""
-    @Published var token: String = ""
 
     // MARK: - 选择
 
@@ -159,22 +157,6 @@ final class AppState: ObservableObject {
 
     // MARK: - 登录 / 游客
 
-    func signInWithApple(credentialUserID: String, identityToken: String, name: String?) async {
-        let uid = credentialUserID
-        userID = uid
-        displayName = name ?? ""
-        needsSignIn = false
-        isGuest = false
-        Defaults.guestChosen = true
-        IdentityStore.save(uid)
-
-        // 服务端可达就把 token 换回来；不可达也不挡住使用（本机模式）
-        if let resp = try? await API.shared.appleLogin(identityToken: identityToken, nickname: name) {
-            token = resp.token
-        }
-        AudioPlayer.shared.startBGMMenu()
-    }
-
     func continueAsGuest() {
         if userID.isEmpty {
             userID = UUID().uuidString
@@ -189,8 +171,6 @@ final class AppState: ObservableObject {
     func signOut() {
         IdentityStore.clear()
         userID = ""
-        displayName = ""
-        token = ""
         isGuest = false
         needsSignIn = true
         Defaults.guestChosen = false
@@ -247,6 +227,22 @@ final class AppState: ObservableObject {
     func endHug() {
         stage = .home
         AudioPlayer.shared.startBGMMenu()
+    }
+
+    /// 返回上一屏：对齐安卓系统返回。拥抱 / 合玩 → 首页；选角色 → 首页。
+    func goBack() {
+        switch stage {
+        case .home:
+            break
+        case .prepare:
+            stage = .home
+            AudioPlayer.shared.startBGMMenu()
+        case .hug:
+            endHug()
+        case .coop:
+            stage = .home
+            AudioPlayer.shared.startBGMMenu()
+        }
     }
 
     func nextHug() {

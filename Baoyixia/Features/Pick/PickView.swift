@@ -28,7 +28,17 @@ struct PrepareView: View {
             bottomBar
         }
         .background(Theme.pageBackground.ignoresSafeArea())
+        .edgeBack { back() }
         .onAppear { invitationOn = true }
+    }
+
+    private func back() {
+        Haptics.tap()
+        if step == .pet {
+            withAnimation(.easeInOut(duration: 0.22)) { step = .role }
+        } else {
+            app.goBack()
+        }
     }
 
     // MARK: - 顶部
@@ -36,12 +46,7 @@ struct PrepareView: View {
     private var topBar: some View {
         HStack {
             Button {
-                if step == .pet {
-                    withAnimation(.easeInOut(duration: 0.22)) { step = .role }
-                } else {
-                    app.stage = .home
-                }
-                Haptics.tap()
+                back()
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 17, weight: .semibold))

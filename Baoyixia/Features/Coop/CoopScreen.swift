@@ -61,10 +61,22 @@ struct CoopScreen: View {
             }
             .padding(.horizontal, 16)
 
-            // 先走了
+            // 返回 / 先走了
             VStack {
                 HStack {
+                    Button {
+                        leave()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("返回首页")
+
                     Spacer()
+
                     Button {
                         leave()
                     } label: {
@@ -89,6 +101,7 @@ struct CoopScreen: View {
             }
         }
         .onAppear { AudioPlayer.shared.startBGMScene() }
+        .edgeBack { leave() }
     }
 
     // MARK: - 点一下

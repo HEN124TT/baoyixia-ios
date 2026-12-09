@@ -51,18 +51,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button(app.isGuest ? "用 Apple 登录" : "退出登录", role: app.isGuest ? nil : .destructive) {
-                        if app.isGuest {
-                            app.needsSignIn = true
-                            dismiss()
-                        } else {
-                            app.signOut()
-                            dismiss()
-                        }
-                    }
-                }
-
-                Section {
                     LabeledContent("开发者", value: Docs.company)
                     LabeledContent("备案号", value: Docs.icp)
                     LabeledContent("版本", value: versionText)
@@ -85,13 +73,12 @@ struct SettingsView: View {
                 Button("删除", role: .destructive) { deleteAll() }
                 Button("先不删", role: .cancel) {}
             } message: {
-                Text("删掉之后，本机的角色、宠物和身份标识都会没；服务端的 token 也会作废。")
+                Text("删掉之后，本机的角色、宠物和身份标识都会清掉，不保留任何服务端记录。")
             }
         }
     }
 
     private func deleteAll() {
-        let token = app.token
         Defaults.mySkin = nil
         Defaults.myPet = nil
         Defaults.guestChosen = false
@@ -100,9 +87,6 @@ struct SettingsView: View {
         deleted = true
         Haptics.success()
 
-        if !token.isEmpty {
-            Task { await API.shared.forget(token: token) }
-        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             dismiss()
         }
