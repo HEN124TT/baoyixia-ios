@@ -1,0 +1,108 @@
+# 抱一下 · iOS · Codemagic 云端出包
+# GitHub Actions 额度已满，iOS 出包改走 Codemagic（不消耗 GitHub Actions 分钟数）。
+#
+# 首次使用前在 Codemagic 界面做两件事：
+#   1. Add application → 选 GitHub → 仓库 HEN124TT/baoyixia-ios
+#   2. Teams → Integrations → Developer Portal → 新增 App Store Connect 集成，
+#      命名必须与下面 integrations.app_store_connect 一致：RenmaxASC
+#      填 Issuer ID、Key ID、API Key(.p8) —— 本机已有 D:\抱一下\ios-signing\AuthKey.p8
+
+workflows:
+  ios-release:
+    name: 抱一下 iOS Release → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: RenmaxASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: top.renmazuo.baoyixia
+      vars:
+        XCODE_PROJECT: "Baoyixia.xcodeproj"
+        XCODE_SCHEME: "Baoyixia"
+        BUNDLE_ID: "top.renmazuo.baoyixia"
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: 安装 XcodeGen
+        script: |
+          brew update > /dev/null 2>&1 || true
+          brew install xcodegen
+      - name: 生成工程
+        script: |
+          xcodegen generate
+          xcodebuild -version
+      - name: 配置签名
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: 构建 IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME" \
+            --config Release
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  ios-screenshots:
+    name: 抱一下 iOS 截图（6.9 寸）
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      vars:
+        XCODE_PROJECT: "Baoyixia.xcodeproj"
+        XCODE_SCHEME: "Baoyixia"
+      xcode: latest
+    scripts:
+      - name: 安装 XcodeGen
+        script: |
+          brew update > /dev/null 2>&1 || true
+          brew install xcodegen
+      - name: 生成工程并编译模拟器包
+        script: |
+          xcodegen generate
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: 抓图
+        script: |
+          set -euo pipefail
+          DEV="iPhone 16 Pro Max"
+          UDID=$(xcrun simctl list devices available | grep "$DEV (" | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]+)\).*/\1/')
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          APP="build/dd/Build/Products/Debug-iphonesimulator/Baoyixia.app"
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          for S in home prepare hug coop; do
+            xcrun simctl terminate "$UDID" top.renmazuo.baoyixia || true
+            sleep 1
+            xcrun simctl launch "$UDID" top.renmazuo.baoyixia -byxStage "$S"
+            sleep 5
+            xcrun simctl io "$UDID" screenshot --type=png "shots/baoyixia-$S.png"
+          done
+    artifacts:
+      - shots/*.png
