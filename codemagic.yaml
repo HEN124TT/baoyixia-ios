@@ -95,7 +95,7 @@ workflows:
           if [ -z "$DEVTYPE" ]; then
             DEVTYPE=$(xcrun simctl list devicetypes | grep "iPhone" | tail -1 | sed -E 's/.*\((com\.apple\.CoreSimulator\.SimDeviceType\.[^)]+)\).*/\1/')
           fi
-          RUNTIME=$(xcrun simctl list runtimes | grep -E "iOS [0-9]+\.[0-9]+" | tail -1 | sed -E 's/.*(com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+).*/\1/')
+          RUNTIME=$(xcrun simctl list runtimes | grep -E "iOS [0-9]+\.[0-9]+" | tail -1 | sed -E 's/.*(com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]*[0-9]).*/\1/')
           echo "devicetype=$DEVTYPE runtime=$RUNTIME"
           UDID=$(xcrun simctl create "byx-shots" "$DEVTYPE" "$RUNTIME")
           xcrun simctl boot "$UDID" || true
