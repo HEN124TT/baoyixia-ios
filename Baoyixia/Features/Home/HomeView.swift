@@ -80,8 +80,10 @@ struct HomeView: View {
                             .shadow(color: .black.opacity(0.12), radius: 7, y: 4)
 
                         VStack(spacing: 0) {
-                            InfinityMark(lineWidth: 10, tint: BX.accentInk)
-                                .frame(width: 118, height: 74)
+                            Image("Logo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 118, height: 118)
                                 .padding(.top, 16)
 
                             Spacer(minLength: 0)
@@ -210,8 +212,10 @@ private struct IntroFlash: View {
     var body: some View {
         ZStack {
             BX.c(0xFFF7F1).opacity(on ? 0.0 : 0.85)
-            InfinityMark(lineWidth: 12, tint: BX.accentInk)
-                .frame(width: 120, height: 76)
+            Image("Logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 120, height: 120)
                 .opacity(on ? 0 : 1)
                 .scaleEffect(on ? 1.25 : 1)
         }
@@ -223,3 +227,4 @@ private struct IntroFlash: View {
         }
     }
 }
+

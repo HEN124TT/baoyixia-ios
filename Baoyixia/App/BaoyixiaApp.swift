@@ -92,8 +92,10 @@ struct SplashView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            InfinityMark()
-                .frame(width: 88, height: 56)
+            Image("Logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 96, height: 96)
                 .shadow(color: Theme.accent.opacity(glow ? 0.45 : 0.15), radius: glow ? 22 : 8)
             Text("抱一下")
                 .font(.system(.title3, design: .rounded).weight(.medium))
@@ -105,3 +107,4 @@ struct SplashView: View {
         .accessibilityLabel("抱一下，正在启动")
     }
 }
+
