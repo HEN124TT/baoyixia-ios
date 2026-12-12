@@ -146,9 +146,21 @@ struct HugScreen: View {
             SaySheet { text in
                 app.myWord = text
                 flashWord(text)
+                app.match.say(text)
             }
             .presentationDetents([.height(260)])
             .presentationDragIndicator(.visible)
+        }
+        .onChange(of: app.match.partnerSaidSeq) { _, _ in
+            let said = app.match.partnerSaid
+            guard !said.isEmpty else { return }
+            caption = said
+            captionSeed += 1
+            Haptics.tap()
+        }
+        .onChange(of: app.match.partnerPats) { _, _ in
+            caption = "（他拍了拍你的背。）"
+            captionSeed += 1
         }
     }
 
@@ -188,6 +200,7 @@ struct HugScreen: View {
         Haptics.tap()
         caption = patLines.randomElement() ?? spec.caption
         captionSeed += 1
+        app.match.pat()
     }
 
     private func shake() {

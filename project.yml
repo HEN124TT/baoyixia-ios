@@ -11,7 +11,7 @@ options:
 settings:
   base:
     MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -32,7 +32,7 @@ targets:
         CFBundleDisplayName: 抱一下
         CFBundleName: Baoyixia
         CFBundleShortVersionString: "1.2.0"
-        CFBundleVersion: "3"
+        CFBundleVersion: "4"
         CFBundleLocalizations:
           - zh-Hans
         LSApplicationCategoryType: public.app-category.lifestyle

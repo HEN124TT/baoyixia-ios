@@ -30,6 +30,12 @@ struct PrepareView: View {
         .background(Theme.pageBackground.ignoresSafeArea())
         .edgeBack { back() }
         .onAppear { invitationOn = true }
+        .overlay {
+            if app.matching {
+                MatchingOverlay()
+                    .environmentObject(app)
+            }
+        }
     }
 
     private func back() {
@@ -144,7 +150,7 @@ struct PrepareView: View {
                 Button("就这样，不带宠物") {
                     app.selectPet(Pet.none)
                     Haptics.tap()
-                    app.startHug()
+                    app.startMatching()
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -152,7 +158,7 @@ struct PrepareView: View {
             } else {
                 Button {
                     Haptics.tap()
-                    app.startHug()
+                    app.startMatching()
                 } label: {
                     Text(app.myPet == Pet.none ? "就这样去抱" : "带上 \(app.myPet.name)，去抱")
                         .font(.headline)
@@ -173,6 +179,56 @@ struct PrepareView: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
+    }
+}
+
+// MARK: - 排队找人（约 8.4 秒没人就本地陪抱）
+
+struct MatchingOverlay: View {
+    @EnvironmentObject private var app: AppState
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.16)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { }               // 吃掉点击，别误触底下的按钮
+
+            VStack(spacing: 14) {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(Theme.accent)
+
+                Text("正在找一个愿意抱你的人…")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+
+                Text("等不到的话，会先让一个陪抱伙伴陪你")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                Button("先不抱了") {
+                    Haptics.tap()
+                    app.cancelMatching()
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.top, 2)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 22)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Theme.card)
+                    .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+            )
+            .padding(.horizontal, 44)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("正在找一个愿意抱你的人")
+        }
+        .transition(.opacity)
     }
 }
 

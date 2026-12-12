@@ -101,6 +101,11 @@ final class AppState: ObservableObject {
 
     // MARK: - 当前一次拥抱
 
+    /// 真实配对 / 本地陪抱，统一由它管
+    let match = MatchEngine()
+    /// 正在排队找人
+    @Published var matching = false
+
     @Published var stage: Stage = .home
     @Published var currentScene: Int = 0
     @Published var partnerSkin: Skin = Skin(id: "m8", name: "外套", isSpecial: false)
@@ -241,10 +246,40 @@ final class AppState: ObservableObject {
 
     // MARK: - 开始
 
-    func startHug() {
+    /// 点「去抱」→ 进队排真人；约 8.4 秒没人自动切本地陪抱伙伴
+    func startMatching() {
+        guard !matching else { return }
+        matching = true
+        match.begin(token: userID, skin: mySkin.id, pet: myPet.id) { [weak self] in
+            guard let self else { return ("m8", "none") }
+            let p = self.pickPartner()
+            let pet = self.pickPartnerPet()
+            return (p.id, pet.id)
+        } matched: { [weak self] isReal in
+            guard let self else { return }
+            self.matching = false
+            self.startHug(realPartner: isReal)
+        }
+    }
+
+    func cancelMatching() {
+        matching = false
+        match.cancel()
+    }
+
+    /// 开始拥抱。realPartner=true 时用服务端给的对手，否则用本地随机
+    func startHug(realPartner: Bool = false) {
         currentScene = SceneTable.randomScene()
-        partnerSkin = pickPartner()
-        partnerPet = pickPartnerPet()
+        if let sid = match.partnerSkinID, let s = allSkins.first(where: { $0.id == sid }) {
+            partnerSkin = s
+        } else if !realPartner {
+            partnerSkin = pickPartner()
+        }
+        if let pid = match.partnerPetID {
+            partnerPet = pets.first(where: { $0.id == pid }) ?? Pet.none
+        } else if !realPartner {
+            partnerPet = pickPartnerPet()
+        }
         myWord = ""
         stage = .hug
         AudioPlayer.shared.startBGMScene()
@@ -256,6 +291,7 @@ final class AppState: ObservableObject {
     }
 
     func endHug() {
+        match.leave()
         stage = .home
         AudioPlayer.shared.startBGMMenu()
     }

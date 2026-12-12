@@ -86,4 +86,62 @@ final class API {
         guard phone.count == 11 else { return phone }
         return phone.prefix(3) + "****" + phone.suffix(4)
     }
+
+    // MARK: - 配对（与安卓同一套接口）
+
+    private func get(_ path: String, timeout: TimeInterval = 12) async throws -> [String: Any] {
+        guard let url = URL(string: base + path) else { throw APIError(message: "服务器地址不对") }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = timeout
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
+            throw APIError(message: (obj["error"] as? String) ?? "网络不太好，再试一次")
+        }
+        return obj
+    }
+
+    /// 进队：返回 ticket / status / partner
+    func matchJoin(token: String, skin: String, pet: String) async throws -> [String: Any] {
+        try await send("/api/join", ["token": token, "skin": skin, "pet": pet, "legacy": false])
+    }
+
+    /// 排队轮询
+    func matchPoll(ticket: String) async throws -> [String: Any] {
+        try await get("/api/poll?ticket=\(ticket)")
+    }
+
+    /// 对面还在不在
+    func matchWho(ticket: String) async throws -> [String: Any] {
+        try await get("/api/who?ticket=\(ticket)")
+    }
+
+    /// 拍一下对方
+    func matchTap(ticket: String) async throws {
+        _ = try await send("/api/tap", ["ticket": ticket])
+    }
+
+    /// 对方拍了我几下
+    func matchTaps(ticket: String) async throws -> Int {
+        let obj = try await get("/api/tap?ticket=\(ticket)")
+        return (obj["theirs"] as? Int) ?? 0
+    }
+
+    /// 递一句话，返回对方已写的那半句
+    func matchSay(ticket: String, text: String) async throws -> String? {
+        let obj = try await send("/api/words", ["ticket": ticket, "text": text])
+        return obj["partner"] as? String
+    }
+
+    /// 对方递来的话
+    func matchWords(ticket: String) async throws -> String? {
+        let obj = try await get("/api/words?ticket=\(ticket)")
+        return obj["partner"] as? String
+    }
+
+    /// 离开这一局
+    func matchLeave(ticket: String) async {
+        _ = try? await send("/api/leave", ["ticket": ticket])
+    }
 }
