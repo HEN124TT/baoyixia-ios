@@ -2,8 +2,11 @@
 //  API.swift
 //  抱一下 · iOS
 //
-//  1.1 起为纯本机游客模式：不做登录、不换 token、不向服务端上报身份。
-//  这里只保留预留的本地配置入口；当前版本不发起业务请求。
+//  与安卓同一套服务端：https://renmazuo.top/byx
+//  ① /api/sms          发短信验证码（服务端同号 60 秒限一次）
+//  ② /api/login        手机号 + 验证码换 token
+//  ③ /api/auth/apple   Apple 登录换 token（安卓没有，属于允许的登录差异）
+//  ④ /api/forget       退出时注销 token 与配对记录
 //
 
 import Foundation
@@ -12,7 +15,75 @@ enum APIConfig {
     static let defaultBase = "https://renmazuo.top/byx"
 }
 
+struct APIError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
 final class API {
     static let shared = API()
     private init() {}
+
+    private var base: String { Defaults.serverBase }
+
+    private func send(_ path: String,
+                      _ payload: [String: Any],
+                      timeout: TimeInterval = 15) async throws -> [String: Any] {
+        guard let url = URL(string: base + path) else { throw APIError(message: "服务器地址不对") }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeout
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
+            let msg = (obj["error"] as? String) ?? "网络不太好，再试一次"
+            throw APIError(message: msg)
+        }
+        guard obj["ok"] as? Bool == true else {
+            throw APIError(message: (obj["error"] as? String) ?? "网络不太好，再试一次")
+        }
+        return obj
+    }
+
+    // MARK: - 会话
+
+    struct Session {
+        let token: String
+        let isNew: Bool
+        let phone: String        // Apple 登录时为空
+        let account: String      // 展示用账号标识（手机号打码 / Apple 账号）
+    }
+
+    // MARK: - 短信验证码
+
+    func sendCode(phone: String) async throws {
+        _ = try await send("/api/sms", ["phone": phone])
+    }
+
+    func login(phone: String, code: String) async throws -> Session {
+        let obj = try await send("/api/login", ["phone": phone, "code": code])
+        guard let token = obj["token"] as? String else { throw APIError(message: "登录没成功，再试一次") }
+        let isNew = (obj["isNew"] as? Bool) ?? false
+        return Session(token: token, isNew: isNew, phone: phone, account: API.mask(phone))
+    }
+
+    /// Apple 登录：用 Apple 给的稳定用户标识换一个服务端会话
+    func loginWithApple(sub: String) async throws -> Session {
+        let obj = try await send("/api/auth/apple", ["sub": sub, "platform": "ios"])
+        guard let token = obj["token"] as? String else { throw APIError(message: "Apple 登录没成功，再试一次") }
+        let isNew = (obj["isNew"] as? Bool) ?? false
+        return Session(token: token, isNew: isNew, phone: "", account: "Apple 账号")
+    }
+
+    func forget(token: String) async {
+        _ = try? await send("/api/forget", ["token": token])
+    }
+
+    static func mask(_ phone: String) -> String {
+        guard phone.count == 11 else { return phone }
+        return phone.prefix(3) + "****" + phone.suffix(4)
+    }
 }

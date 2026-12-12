@@ -11,6 +11,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var app: AppState
     @State private var showSettings = false
+    @State private var showMe = false
     @State private var bubbleOn = true
 
     var body: some View {
@@ -26,6 +27,10 @@ struct HomeView: View {
             actions
         }
         .background(Theme.pageBackground.ignoresSafeArea())
+        .sheet(isPresented: $showMe) {
+            MeView()
+                .environmentObject(app)
+        }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .environmentObject(app)
@@ -47,16 +52,16 @@ struct HomeView: View {
             Spacer()
 
             Button {
-                showSettings = true
+                showMe = true
                 Haptics.tap()
             } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 18, weight: .regular))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
+                Text("我的")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("设置")
+            .accessibilityLabel("我的")
         }
         .padding(.horizontal, 20)
         .padding(.top, 4)

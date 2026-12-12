@@ -54,6 +54,10 @@ final class AppState: ObservableObject {
 
     @Published var isGuest = false
     @Published var userID: String = ""
+    /// 账号页展示用：手机号打码，或「Apple 账号」
+    @Published var account: String = ""
+    /// Apple 登录的稳定标识（只在本机保存，用于下次静默恢复）
+    @Published var appleSub: String = ""
 
     // MARK: - 选择
 
@@ -110,10 +114,12 @@ final class AppState: ObservableObject {
 
     func bootstrap() async {
         agreed = Defaults.agreed
-        if let saved = IdentityStore.load() {
-            userID = saved
-            isGuest = true
-            needsSignIn = Defaults.guestChosen ? false : true
+        // 只有服务端签发的 token 才算登录态
+        if let token = Defaults.token, !token.isEmpty {
+            userID = token
+            account = Defaults.account ?? ""
+            appleSub = Defaults.appleSub ?? ""
+            needsSignIn = false
         }
         if let savedSkin = Defaults.mySkin, let s = allSkins.first(where: { $0.id == savedSkin }) {
             mySkin = s
@@ -157,6 +163,25 @@ final class AppState: ObservableObject {
 
     // MARK: - 登录 / 游客
 
+    // MARK: - 登录 / 退出
+
+    /// 登录成功后统一入口：短信验证码与 Apple 登录都走这里
+    func signIn(_ session: API.Session) {
+        userID = session.token
+        account = session.account
+        isGuest = false
+        needsSignIn = false
+        Defaults.token = session.token
+        Defaults.account = session.account
+        if session.isNew { Haptics.success() } else { Haptics.success() }
+        AudioPlayer.shared.startBGMMenu()
+    }
+
+    func rememberAppleSub(_ sub: String) {
+        appleSub = sub
+        Defaults.appleSub = sub
+    }
+
     func continueAsGuest() {
         if userID.isEmpty {
             userID = UUID().uuidString
@@ -168,12 +193,18 @@ final class AppState: ObservableObject {
         AudioPlayer.shared.startBGMMenu()
     }
 
+    /// 退出登录：注销服务端 token，再清本机
     func signOut() {
+        let token = userID
+        Task.detached { await API.shared.forget(token: token) }
+        Defaults.token = nil
+        Defaults.account = nil
+        Defaults.guestChosen = false
         IdentityStore.clear()
         userID = ""
+        account = ""
         isGuest = false
         needsSignIn = true
-        Defaults.guestChosen = false
         stage = .home
     }
 
@@ -292,6 +323,22 @@ enum Defaults {
     static var serverBase: String {
         get { d.string(forKey: "bx.server") ?? APIConfig.defaultBase }
         set { d.set(newValue, forKey: "bx.server") }
+    }
+
+    /// 服务端会话 token：有它才算登录，退出即清
+    static var token: String? {
+        get { d.string(forKey: "bx.token") }
+        set { d.set(newValue, forKey: "bx.token") }
+    }
+
+    static var account: String? {
+        get { d.string(forKey: "bx.account") }
+        set { d.set(newValue, forKey: "bx.account") }
+    }
+
+    static var appleSub: String? {
+        get { d.string(forKey: "bx.appleSub") }
+        set { d.set(newValue, forKey: "bx.appleSub") }
     }
 }
 
