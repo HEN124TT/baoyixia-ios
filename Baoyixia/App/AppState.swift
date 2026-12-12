@@ -35,8 +35,10 @@ struct Pet: Identifiable, Hashable {
 enum Stage: Equatable {
     case home
     case prepare
+    case guess      // 真人配对后：先猜三题
+    case coop       // 一起做件小事
+    case words      // 各写半句
     case hug
-    case coop
 }
 
 @MainActor
@@ -152,8 +154,10 @@ final class AppState: ObservableObject {
         switch args[i + 1] {
         case "home": stage = .home
         case "prepare": stage = .prepare
+        case "guess": stage = .guess
+        case "coop": stage = .coop
+        case "words": stage = .words
         case "hug": startHug()
-        case "coop": startCoop()
         default: break
         }
     }
@@ -258,8 +262,32 @@ final class AppState: ObservableObject {
         } matched: { [weak self] isReal in
             guard let self else { return }
             self.matching = false
-            self.startHug(realPartner: isReal)
+            if isReal {
+                // 真人：与安卓同一条路——先猜三题，再一起做件小事，最后才抱
+                self.stage = .guess
+                AudioPlayer.shared.startBGMScene()
+            } else {
+                // 本地陪抱伙伴：直接抱，不进猜题与协作（安卓同款）
+                self.startHug(realPartner: false)
+            }
         }
+    }
+
+    /// 猜完 / 跳过猜题 → 一起做件小事
+    func startCoop() {
+        stage = .coop
+        AudioPlayer.shared.startBGMScene()
+    }
+
+    /// 服务端派到「各写半句」这一幕
+    func startWords() {
+        stage = .words
+        AudioPlayer.shared.startBGMScene()
+    }
+
+    /// 猜题里点「直接抱 →」：跳过协作，直接进拥抱
+    func skipGuessToHug() {
+        startHug(realPartner: true)
     }
 
     func cancelMatching() {
@@ -285,18 +313,13 @@ final class AppState: ObservableObject {
         AudioPlayer.shared.startBGMScene()
     }
 
-    func startCoop() {
-        stage = .coop
-        AudioPlayer.shared.startBGMScene()
-    }
-
     func endHug() {
         match.leave()
         stage = .home
         AudioPlayer.shared.startBGMMenu()
     }
 
-    /// 返回上一屏：对齐安卓系统返回。拥抱 / 合玩 → 首页；选角色 → 首页。
+    /// 返回上一屏：对齐安卓系统返回。拥抱 / 合玩 / 猜题 / 各写半句 → 首页；选角色 → 首页。
     func goBack() {
         switch stage {
         case .home:
@@ -306,9 +329,8 @@ final class AppState: ObservableObject {
             AudioPlayer.shared.startBGMMenu()
         case .hug:
             endHug()
-        case .coop:
-            stage = .home
-            AudioPlayer.shared.startBGMMenu()
+        case .guess, .coop, .words:
+            endHug()
         }
     }
 

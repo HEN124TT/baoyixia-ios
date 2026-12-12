@@ -144,4 +144,27 @@ final class API {
     func matchLeave(ticket: String) async {
         _ = try? await send("/api/leave", ["ticket": ticket])
     }
+
+    // MARK: - 默契三连（猜三题）
+
+    /// 交自己的三个答案；返回对方的三位答案，对方还没交时为 nil
+    func matchPick(ticket: String, picks: String) async throws -> String? {
+        let obj = try await send("/api/pick", ["ticket": ticket, "picks": picks])
+        let p = obj["partner"] as? String
+        return (p?.count == 3) ? p : nil
+    }
+
+    /// 问对方交了没有
+    func matchPickResult(ticket: String) async throws -> String? {
+        let obj = try await get("/api/pick?ticket=\(ticket)")
+        let p = obj["partner"] as? String
+        return (p?.count == 3) ? p : nil
+    }
+
+    // MARK: - 一起做件小事（协作同步）
+
+    /// 同步一次位置与按住状态；返回 scene / progress / partner / done
+    func coopSync(ticket: String, x: Double = 0.5, down: Bool = false) async throws -> [String: Any] {
+        try await send("/api/csync", ["ticket": ticket, "x": x, "down": down])
+    }
 }

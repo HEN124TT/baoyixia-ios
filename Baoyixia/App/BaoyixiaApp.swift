@@ -62,10 +62,14 @@ struct RootView: View {
             HomeView()
         case .prepare:
             PrepareView()
-        case .hug:
-            HugScreen()
+        case .guess:
+            GuessView()
         case .coop:
             CoopScreen()
+        case .words:
+            WordsView()
+        case .hug:
+            HugScreen()
         }
     }
 }

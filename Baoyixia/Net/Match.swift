@@ -38,6 +38,9 @@ final class MatchEngine: ObservableObject {
 
     var isActive: Bool { phase != .idle }
 
+    /// 这一局的配对号，猜题 / 协作 / 递话都要用它
+    var currentTicket: String? { ticket }
+
     /// 本地伙伴回的那一句（只在 bot 局用，一次一句，不刷屏）
     private let botReplies = [
         "（他：我也是。）",

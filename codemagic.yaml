@@ -83,22 +83,28 @@ workflows:
             -scheme "$XCODE_SCHEME" \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 16 Pro Max' \
+            -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO \
             build
       - name: 抓图
         script: |
           set -euo pipefail
-          DEV="iPhone 16 Pro Max"
-          UDID=$(xcrun simctl list devices available | grep "$DEV (" | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]+)\).*/\1/')
+          # 不同 Xcode 版本的模拟器名字会变（新版没有 iPhone 16 Pro Max 这个名字），按机型建一台 Pro Max
+          DEVTYPE=$(xcrun simctl list devicetypes | grep -E "iPhone 1[6-9] Pro Max" | head -1 | sed -E 's/.*\((com\.apple\.CoreSimulator\.SimDeviceType\.[^)]+)\).*/\1/')
+          if [ -z "$DEVTYPE" ]; then
+            DEVTYPE=$(xcrun simctl list devicetypes | grep "iPhone" | tail -1 | sed -E 's/.*\((com\.apple\.CoreSimulator\.SimDeviceType\.[^)]+)\).*/\1/')
+          fi
+          RUNTIME=$(xcrun simctl list runtimes | grep -E "iOS [0-9]+\.[0-9]+" | tail -1 | sed -E 's/.*(com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+).*/\1/')
+          echo "devicetype=$DEVTYPE runtime=$RUNTIME"
+          UDID=$(xcrun simctl create "byx-shots" "$DEVTYPE" "$RUNTIME")
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           APP="build/dd/Build/Products/Debug-iphonesimulator/Baoyixia.app"
           xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
-          for S in home prepare hug coop; do
+          for S in home prepare guess coop words hug; do
             xcrun simctl terminate "$UDID" top.renmazuo.baoyixia || true
             sleep 1
             xcrun simctl launch "$UDID" top.renmazuo.baoyixia -byxStage "$S"
