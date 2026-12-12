@@ -2,7 +2,7 @@
 //  BaoyixiaApp.swift
 //  抱一下 · iOS
 //
-//  App 入口。首屏顺序：协议 → 登录/游客 → 首页 → 选角色/宠物 → 拥抱 / 一起玩。
+//  App 入口。屏幕顺序与安卓 1.0.26 完全一致，全部由 AppState.stage 驱动。
 //
 
 import SwiftUI
@@ -17,7 +17,7 @@ struct BaoyixiaApp: App {
             RootView()
                 .environmentObject(app)
                 .tint(Theme.accent)
-                .preferredColorScheme(nil)          // 跟随系统深浅色
+                .preferredColorScheme(nil)
                 .onChange(of: scenePhase) { _, phase in
                     if phase != .active { AudioPlayer.shared.duck(false) }
                     else { AudioPlayer.shared.duck(true) }
@@ -31,37 +31,35 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Theme.pageBackground.ignoresSafeArea()
+            BX.PageBackground()
 
             if app.isReady {
-                if !app.agreed {
-                    AgreementView()
-                        .transition(.opacity)
-                } else if app.needsSignIn {
-                    SignInView()
-                        .transition(.opacity)
-                } else {
-                    stageView
-                        .transition(.opacity)
-                }
+                stageView
+                    .transition(.opacity)
             } else {
                 SplashView()
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: app.isReady)
-        .animation(.easeInOut(duration: 0.35), value: app.needsSignIn)
-        .animation(.easeInOut(duration: 0.35), value: app.agreed)
         .animation(.easeInOut(duration: 0.30), value: app.stage)
+        .animation(.easeInOut(duration: 0.35), value: app.isReady)
         .task { await app.bootstrap() }
     }
 
     @ViewBuilder
     private var stageView: some View {
         switch app.stage {
+        case .agree:
+            AgreementView()
+        case .entry:
+            EntryView()
+        case .register:
+            RegisterView()
+        case .login:
+            LoginView()
         case .home:
             HomeView()
-        case .prepare:
-            PrepareView()
+        case .wait:
+            WaitView()
         case .guess:
             GuessView()
         case .coop:
@@ -70,6 +68,20 @@ struct RootView: View {
             WordsView()
         case .hug:
             HugScreen()
+        case .after:
+            AfterView()
+        case .account:
+            AccountView()
+        case .petHome:
+            PetHomeView()
+        case .petPick:
+            PetPickView()
+        case .checkin:
+            CheckinView()
+        case .shop:
+            ShopView()
+        case .prepare:
+            PrepareView()
         }
     }
 }

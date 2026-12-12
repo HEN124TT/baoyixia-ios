@@ -20,6 +20,8 @@ struct HugScreen: View {
     @State private var showWord = false
     @State private var leaving = false
     @State private var captionSeed = 0
+    @State private var showRPS = false
+    @State private var rpsWins = 0
 
     private var spec: SceneSpec { SceneTable.spec(app.currentScene) }
 
@@ -81,6 +83,24 @@ struct HugScreen: View {
             VStack {
                 Spacer()
                 HStack(alignment: .bottom) {
+                    Button {
+                        showRPS = true
+                        Haptics.tap()
+                    } label: {
+                        Text(rpsWins > 0 ? "猜拳 · 赢\(rpsWins)" : "猜拳")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(
+                                Capsule()
+                                    .fill(Color(red: 1.0, green: 0.949, blue: 0.898))
+                                    .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("猜拳")
+
                     Spacer()
 
                     Button {
@@ -150,6 +170,17 @@ struct HugScreen: View {
             }
             .presentationDetents([.height(260)])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showRPS) {
+            RPSView {
+                showRPS = false
+            } onPlay: { choice in
+                if choice.result == 1 { rpsWins += 1 }
+                Haptics.tap()
+                caption = choice.caption
+                captionSeed += 1
+            }
+            .presentationDetents([.height(300)])
         }
         .onChange(of: app.match.partnerSaidSeq) { _, _ in
             let said = app.match.partnerSaid

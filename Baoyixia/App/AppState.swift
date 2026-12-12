@@ -2,43 +2,53 @@
 //  AppState.swift
 //  抱一下 · iOS
 //
-//  全局状态：协议 → 登录 → 首页 → 选角色/选宠物 → 拥抱 / 合玩。
-//  首版按「本机模式」运行：配对对象、场景、宠物都在本机随机出来，
-//  不依赖服务端，审核机和离线都能完整走完一整套。
+//  全局状态机，屏幕顺序与安卓 1.0.26 一页不差：
+//  协议 → 入口 → 注册 / 登录 → 首页 → 等待 → 猜三题 → 一起做件小事 → 各写半句 →
+//  拥抱 → 抱完了；另有 账号 / 宠物家 / 挑宠物 / 每日签到 / 积分商店。
 //
 
 import Foundation
 import SwiftUI
 import UIKit
 
-/// 可选角色
+/// 可选角色（兼容旧页面）
 struct Skin: Identifiable, Hashable {
-    let id: String          // 资源名，如 "f1"
-    let name: String        // 展示名
+    let id: String
+    let name: String
     let isSpecial: Bool
 
     var image: UIImage? { UIImage(named: id) }
     var sitImage: UIImage? { UIImage(named: id + "_sit") }
 }
 
-/// 可选宠物
+/// 可选宠物（兼容旧页面）
 struct Pet: Identifiable, Hashable {
-    let id: String          // 资源名，如 "cat"
+    let id: String
     let name: String
-
     var image: UIImage? { UIImage(named: id) }
-
     static let none = Pet(id: "none", name: "不带")
 }
 
-/// 当前在哪一屏（用状态机而不是层层 present，返回路径更短，不容易卡住）
+/// 当前在哪一屏
 enum Stage: Equatable {
-    case home
+    case agree          // 协议全文（首启门 / 阅读页共用）
+    case entry          // 入口：注册账号 / 已有账号登录
+    case register       // 注册页
+    case login          // 登录页
+    case home           // 首页
+    case wait           // 正在找人
+    case guess          // 先猜三题
+    case coop           // 一起做件小事
+    case words          // 各写半句
+    case hug            // 拥抱
+    case after          // 抱完了
+    case account        // 账号
+    case petHome        // 宠物家
+    case petPick        // 挑宠物
+    case checkin        // 每日签到
+    case shop           // 积分商店
+    // 旧路径保留，避免历史页面编译不过（不再被路由）
     case prepare
-    case guess      // 真人配对后：先猜三题
-    case coop       // 一起做件小事
-    case words      // 各写半句
-    case hug
 }
 
 @MainActor
@@ -47,149 +57,180 @@ final class AppState: ObservableObject {
     // MARK: - 启动
 
     @Published var isReady = false
-    /// 首启协议页是否已同意
     @Published var agreed = false
-    /// 还没有身份（既没登录、也没选游客）→ 显示登录页
-    @Published var needsSignIn = true
 
     // MARK: - 身份
 
     @Published var isGuest = false
     @Published var userID: String = ""
-    /// 账号页展示用：手机号打码，或「Apple 账号」
     @Published var account: String = ""
-    /// Apple 登录的稳定标识（只在本机保存，用于下次静默恢复）
     @Published var appleSub: String = ""
+    /// 兼容旧页面：false 表示已登录
+    @Published var needsSignIn = true
 
-    // MARK: - 选择
+    // MARK: - 档案（安卓同一套字段）
 
-    @Published var mySkin: Skin = Skin(id: "f8", name: "校服", isSpecial: false)
-    @Published var myPet: Pet = Pet.none
-
-    let topRow: [Skin] = [
-        Skin(id: "f1", name: "护士", isSpecial: false),
-        Skin(id: "f2", name: "围裙", isSpecial: false),
-        Skin(id: "f3", name: "眼镜", isSpecial: false),
-        Skin(id: "f4", name: "绿裙", isSpecial: false),
-        Skin(id: "f5", name: "头巾", isSpecial: false),
-        Skin(id: "f6", name: "卫衣", isSpecial: false),
-        Skin(id: "f7", name: "灰裙", isSpecial: false),
-        Skin(id: "f8", name: "校服", isSpecial: false),
-        Skin(id: "f9", name: "紫马尾", isSpecial: false)
-    ]
-
-    let bottomRow: [Skin] = [
-        Skin(id: "m1", name: "橙夹克", isSpecial: false),
-        Skin(id: "m2", name: "厨师", isSpecial: false),
-        Skin(id: "m3", name: "黑发", isSpecial: false),
-        Skin(id: "m4", name: "马甲", isSpecial: false),
-        Skin(id: "m5", name: "白大褂", isSpecial: false),
-        Skin(id: "m6", name: "花衬衫", isSpecial: false),
-        Skin(id: "m7", name: "白衬衫", isSpecial: false),
-        Skin(id: "m8", name: "外套", isSpecial: false),
-        Skin(id: "m9", name: "灰毛衣", isSpecial: false),
-        Skin(id: "myst", name: "神秘人", isSpecial: true)
-    ]
-
-    let pets: [Pet] = [
-        Pet(id: "cat", name: "猫"),
-        Pet(id: "dog", name: "狗"),
-        Pet(id: "alienpet", name: "小外星人"),
-        Pet(id: "robotpet", name: "小机器人"),
-        Pet(id: "mouse", name: "小老鼠"),
-        Pet(id: "ghost", name: "小鬼"),
-        Pet(id: "xueren", name: "雪人")
-    ]
+    @Published var profile = Profile()
 
     // MARK: - 当前一次拥抱
 
-    /// 真实配对 / 本地陪抱，统一由它管
     let match = MatchEngine()
-    /// 正在排队找人
     @Published var matching = false
+    @Published var waitNote = "正在找人也抱一下…"
 
-    @Published var stage: Stage = .home
+    @Published var stage: Stage = .entry
     @Published var currentScene: Int = 0
     @Published var partnerSkin: Skin = Skin(id: "m8", name: "外套", isSpecial: false)
     @Published var partnerPet: Pet = Pet.none
-    /// 本次抱完写下的那一句（只有本方，本机模式不会有人回）
     @Published var myWord: String = ""
 
-    var allSkins: [Skin] { topRow + bottomRow }
+    /// 打开协议页之前在哪一屏
+    private var agreeReturn: Stage = .entry
+
+    init() {
+        profile.relay = { [weak self] in
+            self?.objectWillChange.send()
+        }
+    }
+
+    // MARK: - 兼容旧页面的形象/宠物视图
+
+    var allSkins: [Skin] {
+        (PetLexicon.rowF + PetLexicon.rowM).map {
+            Skin(id: $0, name: PetLexicon.skinLabel($0), isSpecial: $0 == "myst")
+        }
+    }
+
+    var mySkin: Skin {
+        Skin(id: profile.skin, name: PetLexicon.skinLabel(profile.skin), isSpecial: profile.skin == "myst")
+    }
+
+    var myPet: Pet {
+        Pet(id: profile.pet, name: PetLexicon.petLabel(profile.pet))
+    }
+
+    let pets: [Pet] = PetLexicon.petIDs.filter { $0 != "none" }.map {
+        Pet(id: $0, name: PetLexicon.petLabel($0))
+    }
 
     // MARK: - 启动
 
     func bootstrap() async {
         agreed = Defaults.agreed
-        // 只有服务端签发的 token 才算登录态
         if let token = Defaults.token, !token.isEmpty {
             userID = token
             account = Defaults.account ?? ""
             appleSub = Defaults.appleSub ?? ""
             needsSignIn = false
         }
-        if let savedSkin = Defaults.mySkin, let s = allSkins.first(where: { $0.id == savedSkin }) {
-            mySkin = s
-        }
-        if let savedPet = Defaults.myPet {
-            myPet = pets.first(where: { $0.id == savedPet }) ?? Pet.none
-        }
-        try? await Task.sleep(nanoseconds: 420_000_000)   // 让 Splash 有一帧存在感
+        refreshProfile()
+        try? await Task.sleep(nanoseconds: 420_000_000)
         isReady = true
+
+        if !agreed {
+            stage = .agree
+        } else if userID.isEmpty {
+            stage = .entry
+        } else {
+            stage = .home
+        }
+
         #if DEBUG
-        applyDebugStageIfNeeded()                          // 仅模拟器出截图用，Release 包里不存在
+        applyDebugStageIfNeeded()
         #endif
     }
 
+    func refreshProfile() {
+        profile.objectWillChange.send()
+    }
+
     #if DEBUG
-    /// 截图机专用：`-byxStage prepare|home|hug|coop` 直接跳到指定页，跳过协议与登录。
+    /// 截图机专用：`-byxStage home|register|...` 直接跳到指定页，跳过协议与登录
     private func applyDebugStageIfNeeded() {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-byxStage"), i + 1 < args.count else { return }
         if args.contains("-byxNoAudio") { AudioPlayer.shared.muteForScreenshots() }
+        guard let i = args.firstIndex(of: "-byxStage"), i + 1 < args.count else { return }
         agreed = true
         Defaults.agreed = true
         needsSignIn = false
         Defaults.guestChosen = true
         if userID.isEmpty { userID = "preview" }
+        if profile.phone.isEmpty { profile.phone = "13800001234" }
+        if !profile.hasPet { profile.pet = "dog" }
         switch args[i + 1] {
+        case "agree": stage = .agree
+        case "entry": stage = .entry
+        case "register": stage = .register
+        case "login": stage = .login
         case "home": stage = .home
-        case "prepare": stage = .prepare
+        case "wait": stage = .wait
         case "guess": stage = .guess
         case "coop": stage = .coop
         case "words": stage = .words
-        case "hug": startHug()
+        case "hug": startHug(realPartner: false)
+        case "after": myWord = "今天的风很大"; stage = .after
+        case "account": stage = .account
+        case "petHome": stage = .petHome
+        case "petPick": stage = .petPick
+        case "checkin": stage = .checkin
+        case "shop": stage = .shop
+        case "prepare": stage = .prepare
         default: break
         }
     }
     #endif
+
+    // MARK: - 路由
+
+    func go(_ s: Stage) {
+        if s == .agree { openAgreement(); return }
+        stage = s
+        if s == .home { AudioPlayer.shared.startBGMMenu() }
+    }
+
+    func openAgreement() {
+        if stage != .agree { agreeReturn = stage }
+        stage = .agree
+    }
+
+    func closeAgreement() {
+        stage = agreed ? agreeReturn : .entry
+    }
 
     // MARK: - 协议
 
     func acceptAgreement() {
         agreed = true
         Defaults.agreed = true
+        stage = userID.isEmpty ? .entry : .home
     }
 
-    // MARK: - 登录 / 游客
+    // MARK: - 登录
 
-    // MARK: - 登录 / 退出
-
-    /// 登录成功后统一入口：短信验证码与 Apple 登录都走这里
-    func signIn(_ session: API.Session) {
+    func finishSignIn(_ session: API.Session, phone: String, year: String) {
         userID = session.token
         account = session.account
         isGuest = false
         needsSignIn = false
         Defaults.token = session.token
         Defaults.account = session.account
-        if session.isNew { Haptics.success() } else { Haptics.success() }
+        profile.phone = phone
+        profile.year = year.count == 4 ? year : (year.isEmpty ? profile.year : "2000")
+        profile.name = "抱抱用户"
+        profile.save()
+        Haptics.success()
         AudioPlayer.shared.startBGMMenu()
+        stage = .home
     }
 
     func rememberAppleSub(_ sub: String) {
         appleSub = sub
         Defaults.appleSub = sub
+    }
+
+    /// 兼容旧登录页（老 SignInView 仍编译得到）
+    func signIn(_ session: API.Session) {
+        finishSignIn(session, phone: session.phone, year: "")
     }
 
     func continueAsGuest() {
@@ -200,10 +241,10 @@ final class AppState: ObservableObject {
         isGuest = true
         needsSignIn = false
         Defaults.guestChosen = true
+        stage = .home
         AudioPlayer.shared.startBGMMenu()
     }
 
-    /// 退出登录：注销服务端 token，再清本机
     func signOut() {
         let token = userID
         Task.detached { await API.shared.forget(token: token) }
@@ -215,78 +256,111 @@ final class AppState: ObservableObject {
         account = ""
         isGuest = false
         needsSignIn = true
-        stage = .home
+        stage = .entry
     }
 
-    // MARK: - 选择
+    // MARK: - 形象 / 宠物
+
+    func pickSkin(id: String, side: String) {
+        profile.skin = id
+        profile.side = side
+        profile.save()
+        Haptics.tap()
+    }
+
+    func pickRandomSkin(side: String) {
+        let pool = ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9",
+                    "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9",
+                    "boss", "angry", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]
+        let id = pool.randomElement() ?? "f8"
+        profile.skin = id
+        profile.side = id.hasPrefix("f") || id == "angry" ? "f" : "m"
+        profile.save()
+        Haptics.heavy()
+    }
 
     func select(_ skin: Skin) {
-        guard skin.id != mySkin.id else { return }
-        mySkin = skin
-        Defaults.mySkin = skin.id
-        Haptics.tap()
+        pickSkin(id: skin.id, side: skin.id.hasPrefix("f") ? "f" : "m")
     }
 
     func selectPet(_ pet: Pet) {
-        myPet = pet
-        Defaults.myPet = pet.id
+        profile.pet = pet.id
+        profile.save()
         Haptics.tap()
     }
 
-    // MARK: - 选配对对象
+    func selectPet(id: String) {
+        profile.pet = id
+        profile.save()
+        Haptics.tap()
+    }
 
-    /// 排除自己；神秘人出现概率低（约 8%）
-    func pickPartner() -> Skin {
-        if Bool.random(probability: 0.08), let myst = bottomRow.first(where: { $0.isSpecial }) {
-            return myst
+    func openPetHome() {
+        guard profile.hasPet else {
+            stage = .petPick
+            return
         }
-        let pool = allSkins.filter { $0.id != mySkin.id && !$0.isSpecial }
-        return pool.randomElement() ?? bottomRow[0]
+        profile.petLastSeen = profile.today
+        profile.save()
+        stage = .petHome
+    }
+
+    // MARK: - 配对
+
+    func pickPartner() -> Skin {
+        let ids = (PetLexicon.rowF + PetLexicon.rowM).filter { $0 != "myst" && $0 != profile.skin }
+        let id = ids.randomElement() ?? "m8"
+        return Skin(id: id, name: PetLexicon.skinLabel(id), isSpecial: false)
     }
 
     func pickPartnerPet() -> Pet {
         guard Bool.random(probability: 0.35) else { return Pet.none }
-        return pets.randomElement() ?? Pet.none
+        let id = PetLexicon.petIDs.filter { $0 != "none" }.randomElement() ?? "cat"
+        return Pet(id: id, name: PetLexicon.petLabel(id))
     }
 
-    // MARK: - 开始
+    /// 首页圆按钮：放一下开场，再进等待页
+    func playIntro(then action: @escaping () -> Void) {
+        AudioPlayer.shared.startBGMScene()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { action() }
+    }
 
-    /// 点「去抱」→ 进队排真人；约 8.4 秒没人自动切本地陪抱伙伴
+    /// 点「抱一下」：进等待页，由 WaitView 触发排队
+    func beginHug() {
+        waitNote = "正在找人也抱一下…"
+        stage = .wait
+    }
+
     func startMatching() {
         guard !matching else { return }
         matching = true
-        match.begin(token: userID, skin: mySkin.id, pet: myPet.id) { [weak self] in
-            guard let self else { return ("m8", "none") }
-            let p = self.pickPartner()
-            let pet = self.pickPartnerPet()
-            return (p.id, pet.id)
-        } matched: { [weak self] isReal in
-            guard let self else { return }
-            self.matching = false
-            if isReal {
-                // 真人：与安卓同一条路——先猜三题，再一起做件小事，最后才抱
-                self.stage = .guess
-                AudioPlayer.shared.startBGMScene()
-            } else {
-                // 本地陪抱伙伴：直接抱，不进猜题与协作（安卓同款）
-                self.startHug(realPartner: false)
+        let fallbackSkin = pickPartner().id
+        let fallbackPet = pickPartnerPet().id
+        match.begin(token: userID, skin: profile.skin, pet: profile.pet) {
+            (fallbackSkin, fallbackPet)
+        } matched: { isReal in
+            Task { @MainActor in
+                self.matching = false
+                if isReal {
+                    self.stage = .guess
+                    AudioPlayer.shared.startBGMScene()
+                } else {
+                    self.startHug(realPartner: false)
+                }
             }
         }
     }
 
-    /// 猜完 / 跳过猜题 → 一起做件小事
     func startCoop() {
         stage = .coop
         AudioPlayer.shared.startBGMScene()
     }
 
-    /// 服务端派到「各写半句」这一幕
     func startWords() {
         stage = .words
         AudioPlayer.shared.startBGMScene()
     }
 
-    /// 猜题里点「直接抱 →」：跳过协作，直接进拥抱
     func skipGuessToHug() {
         startHug(realPartner: true)
     }
@@ -294,18 +368,19 @@ final class AppState: ObservableObject {
     func cancelMatching() {
         matching = false
         match.cancel()
+        waitNote = "正在找人也抱一下…"
+        stage = .home
     }
 
-    /// 开始拥抱。realPartner=true 时用服务端给的对手，否则用本地随机
     func startHug(realPartner: Bool = false) {
         currentScene = SceneTable.randomScene()
-        if let sid = match.partnerSkinID, let s = allSkins.first(where: { $0.id == sid }) {
-            partnerSkin = s
+        if let sid = match.partnerSkinID {
+            partnerSkin = Skin(id: sid, name: PetLexicon.skinLabel(sid), isSpecial: sid == "myst")
         } else if !realPartner {
             partnerSkin = pickPartner()
         }
         if let pid = match.partnerPetID {
-            partnerPet = pets.first(where: { $0.id == pid }) ?? Pet.none
+            partnerPet = Pet(id: pid, name: PetLexicon.petLabel(pid))
         } else if !realPartner {
             partnerPet = pickPartnerPet()
         }
@@ -314,24 +389,30 @@ final class AppState: ObservableObject {
         AudioPlayer.shared.startBGMScene()
     }
 
+    /// 松开 → 抱完了（安卓 buildAfter）
     func endHug() {
         match.leave()
-        stage = .home
+        matching = false
+        stage = .after
         AudioPlayer.shared.startBGMMenu()
     }
 
-    /// 返回上一屏：对齐安卓系统返回。拥抱 / 合玩 / 猜题 / 各写半句 → 首页；选角色 → 首页。
     func goBack() {
         switch stage {
-        case .home:
-            break
-        case .prepare:
+        case .hug, .guess, .coop, .words:
+            endHug()
+        case .after, .account, .petPick:
             stage = .home
-            AudioPlayer.shared.startBGMMenu()
-        case .hug:
-            endHug()
-        case .guess, .coop, .words:
-            endHug()
+        case .petHome, .checkin, .shop:
+            stage = .petHome
+        case .register, .login:
+            stage = .entry
+        case .agree:
+            closeAgreement()
+        case .wait:
+            cancelMatching()
+        default:
+            break
         }
     }
 
@@ -342,7 +423,6 @@ final class AppState: ObservableObject {
         myWord = ""
     }
 
-    /// 换一幕（拥抱页摇一摇、点画面都会用）
     func rerollSceneOnly() {
         currentScene = SceneTable.randomScene()
     }
@@ -384,7 +464,6 @@ enum Defaults {
         set { d.set(newValue, forKey: "bx.server") }
     }
 
-    /// 服务端会话 token：有它才算登录，退出即清
     static var token: String? {
         get { d.string(forKey: "bx.token") }
         set { d.set(newValue, forKey: "bx.token") }
