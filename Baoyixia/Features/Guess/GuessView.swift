@@ -40,12 +40,18 @@ struct GuessView: View {
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
 
-            ScrollView {
-                card
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 24)
+            GeometryReader { geo in
+                ScrollView {
+                    VStack {
+                        Spacer(minLength: 20)
+                        card
+                            .padding(.horizontal, 20)
+                        Spacer(minLength: 20)
+                    }
+                    .frame(minHeight: geo.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
 
             VStack {
                 HStack {

@@ -30,11 +30,15 @@ struct WordsView: View {
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
 
-            VStack(spacing: 0) {
+            GeometryReader { geo in
                 ScrollView {
-                    card
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 24)
+                    VStack {
+                        Spacer(minLength: 20)
+                        card
+                            .padding(.horizontal, 20)
+                        Spacer(minLength: 20)
+                    }
+                    .frame(minHeight: geo.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
