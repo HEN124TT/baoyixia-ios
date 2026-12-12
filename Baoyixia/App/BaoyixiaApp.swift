@@ -81,7 +81,7 @@ struct RootView: View {
         case .shop:
             ShopView()
         case .prepare:
-            PrepareView()
+            HomeView()
         }
     }
 }
