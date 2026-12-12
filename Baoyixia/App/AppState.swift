@@ -146,6 +146,7 @@ final class AppState: ObservableObject {
     private func applyDebugStageIfNeeded() {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-byxStage"), i + 1 < args.count else { return }
+        if args.contains("-byxNoAudio") { AudioPlayer.shared.muteForScreenshots() }
         agreed = true
         Defaults.agreed = true
         needsSignIn = false
