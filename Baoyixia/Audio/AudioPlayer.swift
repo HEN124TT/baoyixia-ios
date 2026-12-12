@@ -16,6 +16,8 @@ final class AudioPlayer {
     private var ptr = 0
     private var current: Int = 0
     private var mode: Mode = .silent
+    /// 截图机（模拟器，没有音频设备）时整段静音，避免 AVAudioPlayer 卡住首帧
+    private var muted = false
 
     private enum Mode { case silent, menu, scene }
 
@@ -40,14 +42,24 @@ final class AudioPlayer {
     // MARK: - 播放
 
     func startBGMMenu() {
+        guard !muted else { return }
         guard mode != .menu else { return }
         mode = .menu
         playNextSceneBGM(forceRestart: true)
     }
 
     func startBGMScene() {
+        guard !muted else { return }
         mode = .scene
         playNextSceneBGM(forceRestart: false)
+    }
+
+    /// 仅 DEBUG：截图 workflow 用 `-byxNoAudio` 启动时调用，整段不碰 AVAudioPlayer
+    func muteForScreenshots() {
+        muted = true
+        player?.stop()
+        player = nil
+        mode = .silent
     }
 
     func stop() {
