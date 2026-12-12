@@ -144,7 +144,7 @@ final class Profile: ObservableObject {
     private let d = UserDefaults.standard
 
     /// 任何一次保存都会通知外层 AppState 重画
-    var relay: (() -> Void)?
+    var relay: (@MainActor () -> Void)?
 
     // 账号
     @Published var name: String = "抱抱用户"
@@ -387,5 +387,6 @@ final class Profile: ObservableObject {
         save()
     }
 }
+
 
 

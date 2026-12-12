@@ -158,7 +158,7 @@ final class AppState: ObservableObject {
         if profile.phone.isEmpty { profile.phone = "13800001234" }
         if !profile.hasPet { profile.pet = "dog" }
         switch args[i + 1] {
-        case "agree": stage = .agree
+        case "agree": stage = .agree; agreed = false
         case "entry": stage = .entry
         case "register": stage = .register
         case "login": stage = .login

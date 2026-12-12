@@ -109,7 +109,7 @@ workflows:
           sleep 16
           xcrun simctl terminate "$UDID" top.renmazuo.baoyixia || true
           sleep 2
-          for S in home prepare guess coop words hug; do
+          for S in agree entry register login home wait guess coop words hug after account petHome petPick checkin shop; do
             xcrun simctl launch --console-pty "$UDID" top.renmazuo.baoyixia -byxStage "$S" -byxNoAudio > "logs/$S.log" 2>&1 &
             PID=$!
             sleep 22
