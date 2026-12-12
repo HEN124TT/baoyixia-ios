@@ -49,7 +49,7 @@ struct PetPickView: View {
     private func card(_ id: String) -> some View {
         Button {
             Haptics.tap()
-            app.selectPet(id)
+            app.selectPet(id: id)
             app.go(.home)
         } label: {
             VStack(spacing: 0) {
@@ -85,3 +85,4 @@ struct PetPickView: View {
         .buttonStyle(.plain)
     }
 }
+

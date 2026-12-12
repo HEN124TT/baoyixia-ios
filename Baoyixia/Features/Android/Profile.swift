@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftUI
+import UIKit
 
 // MARK: - 形象与宠物定义（照抄 ROW_F / ROW_M / pets）
 
@@ -386,3 +387,5 @@ final class Profile: ObservableObject {
         save()
     }
 }
+
+
