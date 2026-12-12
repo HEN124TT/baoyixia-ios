@@ -139,7 +139,7 @@ final class MatchEngine: ObservableObject {
                     self.partnerPats = n
                 }
                 if let w = try? await API.shared.matchWords(ticket: t),
-                   let w, !w.isEmpty, w != self.partnerSaid {
+                   !w.isEmpty, w != self.partnerSaid {
                     self.partnerSaid = w
                     self.partnerSaidSeq += 1
                 }
@@ -164,7 +164,7 @@ final class MatchEngine: ObservableObject {
             Task { [weak self] in
                 guard let self else { return }
                 if let other = try? await API.shared.matchSay(ticket: t, text: text),
-                   let other, !other.isEmpty {
+                   !other.isEmpty {
                     self.partnerSaid = other
                     self.partnerSaidSeq += 1
                 }
