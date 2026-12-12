@@ -16,8 +16,6 @@ workflows:
       app_store_connect: RenmaxASC
     environment:
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: top.renmazuo.baoyixia
         provisioning_profiles:
           - Baoyixia AppStore
         certificates:
