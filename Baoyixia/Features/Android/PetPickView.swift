@@ -12,6 +12,13 @@ import SwiftUI
 struct PetPickView: View {
     @EnvironmentObject private var app: AppState
 
+    /// 只有用户自己点过才有值；第一次进来一格都不高亮
+    @State private var chosen: String? = nil
+
+    private var current: String? {
+        chosen ?? (app.petPickReturn == .account ? app.profile.pet : nil)
+    }
+
     var body: some View {
         ZStack {
             BX.PageBackground()
@@ -51,56 +58,63 @@ struct PetPickView: View {
                     )
                     .padding(.bottom, 16)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
+                                        GridItem(.flexible(), spacing: 10),
+                                        GridItem(.flexible(), spacing: 10),
+                                        GridItem(.flexible(), spacing: 10)],
+                              spacing: 10) {
                         ForEach(PetLexicon.petIDs, id: \.self) { id in
                             card(id)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 6)
                 }
 
-                Spacer(minLength: 0)
-
-                BX.PrimaryButton(title: app.profile.pet == "none" ? "先不带，去抱一下" : "就它了，去抱一下") {
+                let needPick = current == nil
+                BX.PrimaryButton(title: needPick ? "先在上面挑一只" : "就它了，去抱一下",
+                                 enabled: !needPick) {
+                    guard current != nil else { return }
                     app.confirmPet()
                 }
                 .padding(.horizontal, 22)
+                .padding(.top, 10)
                 .padding(.bottom, 22)
             }
         }
     }
 
     private func card(_ id: String) -> some View {
-        let selected = app.profile.pet == id
+        let selected = current == id
         return Button {
             app.selectPet(id: id)
+            chosen = id
+            Haptics.tap()
         } label: {
             VStack(spacing: 0) {
                 Group {
                     if id == "none" {
                         Text("不带")
-                            .font(.system(size: 14))
+                            .font(.system(size: 13))
                             .foregroundColor(BX.faint)
-                            .frame(width: 84, height: 84)
+                            .frame(width: 62, height: 62)
                             .background(Circle().fill(BX.c(0xF0E8E2)))
                     } else if let img = UIImage(named: id) {
                         Image(uiImage: img).resizable().scaledToFit()
-                            .frame(width: 84, height: 84)
+                            .frame(width: 66, height: 66)
                     } else {
-                        ProgramPet(id: id).frame(width: 84, height: 84)
+                        ProgramPet(id: id).frame(width: 66, height: 66)
                     }
                 }
             }
-            .padding(.horizontal, 6)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-            .frame(width: 96)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(selected ? BX.c(0xFFF1E9) : BX.c(0xFFFFFF, 0.70))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .strokeBorder(selected ? BX.coral : BX.border.opacity(0.47),
                                           lineWidth: selected ? 1.8 : 1)
                     )
