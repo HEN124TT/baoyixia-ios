@@ -148,6 +148,6 @@ struct PickSkinView: View {
             .scaleEffect(selected ? 1.02 : 1)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(PetLexicon.skinLabel(id))
+        .accessibilityLabel("形象")
     }
 }

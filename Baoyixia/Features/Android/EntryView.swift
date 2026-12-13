@@ -60,7 +60,7 @@ struct EntryView: View {
                         Button {
                             Task { await sendCode() }
                         } label: {
-                            Text(seconds > 0 ? "\(seconds)s 后重发" : "获取验证码")
+                            Text(sending ? "发送中…" : (seconds > 0 ? "\(seconds)s 后重发" : "获取验证码"))
                                 .font(.system(size: 12.5))
                                 .foregroundColor(BX.accentInk)
                                 .padding(.horizontal, 12)
@@ -70,6 +70,17 @@ struct EntryView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(sending || seconds > 0)
+                    }
+                    .onChange(of: code) { _, v in
+                        // 验证码输满 6 位自动登录，不用再找按钮
+                        guard v.count == 6, !busy, !appleBusy else { return }
+                        if phone.range(of: "^1\\d{10}$", options: .regularExpression) == nil {
+                            msg = "手机号还没填对"; return
+                        }
+                        if year.range(of: "^\\d{4}$", options: .regularExpression) == nil {
+                            msg = "验证码收到，还差出生年份"; return
+                        }
+                        if agreed { Task { await submit() } } else { msg = "验证码收到，勾选协议后就能进" }
                     }
 
                     BX.Field(placeholder: "出生年份", text: $year, keyboard: .numberPad, limit: 4)
@@ -201,17 +212,19 @@ struct EntryView: View {
             msg = "手机号要 11 位"; return
         }
         sending = true
-        defer { sending = false }
+        msg = "正在发送验证码…"
         do {
             try await API.shared.sendCode(phone: phone)
+            sending = false
             code = ""
-            msg = "验证码已发送，5 分钟内有效"
+            msg = "验证码已发送，输 6 位自动登录"
             seconds = 60
             while seconds > 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 seconds -= 1
             }
         } catch {
+            sending = false
             msg = (error as? APIError)?.message ?? "连不上，检查一下网络再试"
         }
     }
@@ -319,7 +332,7 @@ struct SkinReel: View {
             .scaleEffect(selected ? 1.02 : 1)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(PetLexicon.skinLabel(id))
+        .accessibilityLabel("形象")
     }
 
     private var randomCard: some View {

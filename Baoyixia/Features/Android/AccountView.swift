@@ -56,11 +56,9 @@ struct AccountView: View {
                     }
                     .frame(maxWidth: .infinity)
 
-                    // 玩家信息：形象 / 宠物 / 出生年份 / 积分
+                    // 玩家信息：宠物 / 出生年份 / 积分（形象不显示任何命名，只留头像和「换一个形象」）
                     BX.Card(padding: 16) {
                         VStack(alignment: .leading, spacing: 0) {
-                            infoRow("我的形象", PetLexicon.skinLabel(app.profile.skin))
-                            Divider().overlay(BX.border.opacity(0.25)).padding(.vertical, 2)
                             infoRow("我的宠物", app.profile.hasPet ? app.profile.petDisplayName : "没带宠物")
                             Divider().overlay(BX.border.opacity(0.25)).padding(.vertical, 2)
                             infoRow("出生年份", app.profile.year.isEmpty ? "没填" : app.profile.year)
