@@ -17,7 +17,7 @@ workflows:
     environment:
       ios_signing:
         provisioning_profiles:
-          - Baoyixia AppStore SIWA
+          - Baoyixia AppStore
         certificates:
           - baoyixia-dist
       vars:
@@ -109,7 +109,7 @@ workflows:
           sleep 16
           xcrun simctl terminate "$UDID" top.renmazuo.baoyixia || true
           sleep 2
-          for S in agree entry register login home wait guess coop words hug after account petHome petPick checkin shop; do
+          for S in agree login pickSkin petPick home wait guess coop words hug after account petHome checkin shop; do
             xcrun simctl launch --console-pty "$UDID" top.renmazuo.baoyixia -byxStage "$S" -byxNoAudio > "logs/$S.log" 2>&1 &
             PID=$!
             sleep 22
@@ -121,6 +121,7 @@ workflows:
     artifacts:
       - shots/*.png
       - logs/*.log
+
 
 
 
