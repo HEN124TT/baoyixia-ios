@@ -48,10 +48,17 @@ workflows:
           xcode-project use-profiles
       - name: 构建 IPA
         script: |
-          xcode-project build-ipa \
+          if ! xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
             --scheme "$XCODE_SCHEME" \
-            --config Release
+            --config Release; then
+            echo "===== xcodebuild 关键错误 ====="
+            for f in /tmp/xcodebuild_logs/*.log; do
+              echo "--- $f"
+              grep -n -i -E "error:|The following build commands failed|CodeSign|Provisioning|entitlement|Signing" "$f" | tail -100 || true
+            done
+            exit 65
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
