@@ -155,37 +155,42 @@ struct EntryView: View {
         .buttonStyle(.plain)
     }
 
-    /// 系统原生 Apple 登录按钮：点下去一定会弹 Apple 的授权确认框
+    /// Apple 登录按钮：走 ASAuthorizationController，点下去一定会弹 Apple 的系统授权确认框
     private var appleButton: some View {
-        SignInWithAppleButton(.continue) { request in
-            request.requestedScopes = [.fullName]
+        Button {
             appleBusy = true
             msg = ""
-        } onCompletion: { result in
-            switch result {
-            case .success(let auth):
-                guard let cred = auth.credential as? ASAuthorizationAppleIDCredential else {
+            AppleAuthHelper.shared.start { outcome in
+                switch outcome {
+                case .success(let user):
+                    app.rememberAppleSub(user)
+                    Task { await appleLogin(sub: user) }
+                case .cancelled:
                     appleBusy = false
-                    msg = "Apple 没把账号给过来，再点一次试试"
-                    return
-                }
-                app.rememberAppleSub(cred.user)
-                Task { await appleLogin(sub: cred.user) }
-            case .failure(let err):
-                appleBusy = false
-                let e = err as? ASAuthorizationError
-                if e?.code == .canceled {
                     msg = ""
-                } else if e?.code == .unknown {
-                    msg = "Apple 登录没连上（可能是系统没登录 Apple ID），可以先用手机号登录"
-                } else {
-                    msg = "Apple 登录没完成，再试一次"
+                case .failed(let why):
+                    appleBusy = false
+                    msg = why
                 }
             }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "apple.logo")
+                    .font(.system(size: 17, weight: .medium))
+                Text("通过 Apple 继续")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .foregroundColor(BX.ink)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(
+                Capsule()
+                    .fill(Color.white)
+                    .overlay(Capsule().strokeBorder(BX.c(0x1C1C1E, 0.85), lineWidth: 1))
+            )
+            .opacity(busy || appleBusy ? 0.6 : 1)
         }
-        .signInWithAppleButtonStyle(.whiteOutline)
-        .frame(height: 48)
-        .clipShape(Capsule())
+        .buttonStyle(.plain)
         .disabled(busy || appleBusy)
     }
 
@@ -336,5 +341,64 @@ struct SkinReel: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("随机换一个形象")
+    }
+}
+
+// MARK: - Apple 授权（真正的系统弹窗）
+
+/// 用 ASAuthorizationController 直接发起 Apple 登录，
+/// 保证每次点都会弹出系统账户确认框；拿到的 user 才是 Apple 的稳定标识。
+final class AppleAuthHelper: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    static let shared = AppleAuthHelper()
+
+    enum Outcome {
+        case success(String)
+        case cancelled
+        case failed(String)
+    }
+
+    private var completion: ((Outcome) -> Void)?
+
+    func start(_ completion: @escaping (Outcome) -> Void) {
+        self.completion = completion
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.fullName, .email]
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        controller.performRequests()
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for scene in scenes {
+            if let key = scene.windows.first(where: { $0.isKeyWindow }) { return key }
+        }
+        if let first = scenes.first?.windows.first { return first }
+        return ASPresentationAnchor()
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithAuthorization authorization: ASAuthorization) {
+        defer { completion = nil }
+        guard let cred = authorization.credential as? ASAuthorizationAppleIDCredential else {
+            completion?(.failed("Apple 没把账号给过来，再点一次试试"))
+            return
+        }
+        completion?(.success(cred.user))
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithError error: Error) {
+        defer { completion = nil }
+        let e = error as? ASAuthorizationError
+        switch e?.code {
+        case .canceled:
+            completion?(.cancelled)
+        case .unknown:
+            completion?(.failed("Apple 登录没连上（可能系统没登录 Apple ID），可以先用手机号登录"))
+        default:
+            completion?(.failed("Apple 登录没完成，再试一次"))
+        }
     }
 }
