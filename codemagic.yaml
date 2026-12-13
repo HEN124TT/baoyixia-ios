@@ -45,7 +45,20 @@ workflows:
         script: |
           keychain initialize
           keychain add-certificates
+          # 从开发者后台强制拉一份最新的描述文件（含 Sign in with Apple），
+          # 避免用到缓存/手动上传的旧 Baoyixia AppStore
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
           xcode-project use-profiles
+          echo "===== 已安装的描述文件 ====="
+          ls -1 "$HOME/Library/MobileDevice/Provisioning Profiles" 2>/dev/null | wc -l
+          for f in "$HOME/Library/MobileDevice/Provisioning Profiles"/*.mobileprovision; do
+            [ -e "$f" ] || continue
+            if security cms -D -i "$f" 2>/dev/null | grep -q "applesignin"; then
+              echo "含 Apple 登录能力: $(basename "$f")"
+            else
+              echo "缺 Apple 登录能力: $(basename "$f")"
+            fi
+          done
       - name: 构建 IPA
         script: |
           if ! xcode-project build-ipa \
