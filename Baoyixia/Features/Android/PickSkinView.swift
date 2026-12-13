@@ -12,6 +12,13 @@ import SwiftUI
 struct PickSkinView: View {
     @EnvironmentObject private var app: AppState
 
+    /// 只有用户自己点过才有值；第一次进来一格都不高亮，绝不替用户先配一个
+    @State private var chosen: String? = nil
+
+    private var current: String? {
+        chosen ?? (app.pickSkinReturn == .account ? app.profile.skin : nil)
+    }
+
     private let columns = [GridItem(.flexible(), spacing: 10),
                            GridItem(.flexible(), spacing: 10),
                            GridItem(.flexible(), spacing: 10)]
@@ -71,6 +78,7 @@ struct PickSkinView: View {
 
                         Button {
                             app.pickRandomSkin(side: app.profile.side)
+                            chosen = app.profile.skin
                             Haptics.heavy()
                         } label: {
                             Text("随便帮我挑一个")
@@ -87,7 +95,12 @@ struct PickSkinView: View {
                 }
 
                 VStack(spacing: 8) {
-                    BX.PrimaryButton(title: app.pickSkinReturn == .account ? "就换成这样" : "就这个，下一步") {
+                    let needPick = current == nil
+                    BX.PrimaryButton(title: app.pickSkinReturn == .account
+                                     ? "就换成这样"
+                                     : (needPick ? "先在上面挑一个你自己" : "就这个，下一步"),
+                                     enabled: !needPick) {
+                        guard current != nil else { return }
                         app.confirmSkin()
                     }
                     Text(app.pickSkinReturn == .account ? "" : "第二步是挑一只宠物，然后就能抱一下了")
@@ -102,9 +115,11 @@ struct PickSkinView: View {
     }
 
     private func card(_ id: String) -> some View {
-        let selected = app.profile.skin == id
+        let selected = current == id
         return Button {
             app.pickSkin(id: id, side: id.hasPrefix("f") ? "f" : "m")
+            chosen = id
+            Haptics.tap()
         } label: {
             ZStack(alignment: .bottomTrailing) {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
