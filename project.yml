@@ -31,8 +31,8 @@ targets:
       properties:
         CFBundleDisplayName: 抱一下
         CFBundleName: Baoyixia
-        CFBundleShortVersionString: "1.2.1"
-        CFBundleVersion: "12"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleLocalizations:
           - zh-Hans
         LSApplicationCategoryType: public.app-category.lifestyle
