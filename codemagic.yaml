@@ -76,14 +76,17 @@ workflows:
             done
             exit 65
           fi
+      - name: 上传到 TestFlight
+        script: |
+          set -o pipefail
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          echo "ipa=$IPA"
+          app-store-connect publish --path "$IPA" --testflight 2>&1 | tee /tmp/publish.log
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+      - /tmp/publish.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
 
   ios-screenshots:
     name: 抱一下 iOS 截图（6.9 寸）
