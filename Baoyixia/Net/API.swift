@@ -70,9 +70,10 @@ final class API {
         return Session(token: token, isNew: isNew, phone: phone, account: API.mask(phone))
     }
 
-    /// Apple 登录：用 Apple 给的稳定用户标识换一个服务端会话
-    func loginWithApple(sub: String) async throws -> Session {
-        let obj = try await send("/api/auth/apple", ["sub": sub, "platform": "ios"])
+    /// Apple 登录：把 Apple 签发的 identityToken 交给服务端验签，通过后才发会话
+    func loginWithApple(identityToken: String, sub: String) async throws -> Session {
+        let obj = try await send("/api/auth/apple",
+                                 ["identityToken": identityToken, "sub": sub, "platform": "ios"])
         guard let token = obj["token"] as? String else { throw APIError(message: "Apple 登录没成功，再试一次") }
         let isNew = (obj["isNew"] as? Bool) ?? false
         return Session(token: token, isNew: isNew, phone: "", account: "Apple 账号")

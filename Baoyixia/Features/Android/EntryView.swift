@@ -173,9 +173,9 @@ struct EntryView: View {
             msg = ""
             AppleAuthHelper.shared.start { outcome in
                 switch outcome {
-                case .success(let user):
-                    app.rememberAppleSub(user)
-                    Task { await appleLogin(sub: user) }
+                case .success(let cred):
+                    app.rememberAppleSub(cred.sub)
+                    Task { await appleLogin(cred) }
                 case .cancelled:
                     appleBusy = false
                     msg = ""
@@ -249,10 +249,14 @@ struct EntryView: View {
         }
     }
 
-    private func appleLogin(sub: String) async {
+    private func appleLogin(_ cred: AppleCredential) async {
         defer { appleBusy = false }
         do {
-            let s = try await API.shared.loginWithApple(sub: sub)
+            let s = try await API.shared.loginWithApple(identityToken: cred.identityToken, sub: cred.sub)
+            if let n = cred.fullName, !n.isEmpty, app.profile.name.isEmpty || app.profile.name == "抱抱用户" {
+                app.profile.name = n
+                app.profile.save()
+            }
             app.finishSignIn(s, phone: app.profile.phone, year: year)
             toast = s.isNew ? "注册成功，先挑一个你" : "欢迎回来"
         } catch {
@@ -359,13 +363,20 @@ struct SkinReel: View {
 
 // MARK: - Apple 授权（真正的系统弹窗）
 
+/// Apple 授权拿回来的凭据：sub 是稳定用户标识，identityToken 是 Apple 签名的 JWT（服务端要验签）
+struct AppleCredential {
+    let sub: String
+    let identityToken: String
+    let fullName: String?
+}
+
 /// 用 ASAuthorizationController 直接发起 Apple 登录，
 /// 保证每次点都会弹出系统账户确认框；拿到的 user 才是 Apple 的稳定标识。
 final class AppleAuthHelper: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     static let shared = AppleAuthHelper()
 
     enum Outcome {
-        case success(String)
+        case success(AppleCredential)
         case cancelled
         case failed(String)
     }
@@ -398,7 +409,16 @@ final class AppleAuthHelper: NSObject, ASAuthorizationControllerDelegate, ASAuth
             completion?(.failed("Apple 没把账号给过来，再点一次试试"))
             return
         }
-        completion?(.success(cred.user))
+        guard let data = cred.identityToken, let jwt = String(data: data, encoding: .utf8), !jwt.isEmpty else {
+            completion?(.failed("Apple 没返回身份凭证，再点一次试试"))
+            return
+        }
+        var name: String?
+        if let f = cred.fullName {
+            let s = [f.familyName, f.givenName].compactMap { $0 }.joined()
+            if !s.isEmpty { name = s }
+        }
+        completion?(.success(AppleCredential(sub: cred.user, identityToken: jwt, fullName: name)))
     }
 
     func authorizationController(controller: ASAuthorizationController,
