@@ -10,8 +10,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "11"
+    MARKETING_VERSION: "1.2.1"
+    CURRENT_PROJECT_VERSION: "12"
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -31,8 +31,8 @@ targets:
       properties:
         CFBundleDisplayName: 抱一下
         CFBundleName: Baoyixia
-        CFBundleShortVersionString: "1.2.0"
-        CFBundleVersion: "11"
+        CFBundleShortVersionString: "1.2.1"
+        CFBundleVersion: "12"
         CFBundleLocalizations:
           - zh-Hans
         LSApplicationCategoryType: public.app-category.lifestyle
@@ -57,10 +57,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Manual
+        CODE_SIGN_ENTITLEMENTS: Baoyixia/Resources/Baoyixia.entitlements
         DEVELOPMENT_TEAM: U8W72DUR54
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleDefault
+
 
 
 

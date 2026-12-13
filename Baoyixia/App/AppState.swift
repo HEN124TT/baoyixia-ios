@@ -32,9 +32,11 @@ struct Pet: Identifiable, Hashable {
 /// 当前在哪一屏
 enum Stage: Equatable {
     case agree          // 协议全文（首启门 / 阅读页共用）
-    case entry          // 入口：注册账号 / 已有账号登录
-    case register       // 注册页
-    case login          // 登录页
+    case login          // 登录 / 注册（就是首页，第一屏）
+    case pickSkin       // 选人物（登录成功后）
+    case petPick        // 选宠物（选完人物后）
+    case entry          // 旧入口页（保留兼容，不再被路由）
+    case register       // 旧注册页（保留兼容，不再被路由）
     case home           // 首页
     case wait           // 正在找人
     case guess          // 先猜三题
@@ -42,9 +44,8 @@ enum Stage: Equatable {
     case words          // 各写半句
     case hug            // 拥抱
     case after          // 抱完了
-    case account        // 账号
+    case account        // 账号（我的 → 玩家信息）
     case petHome        // 宠物家
-    case petPick        // 挑宠物
     case checkin        // 每日签到
     case shop           // 积分商店
     // 旧路径保留，避免历史页面编译不过（不再被路由）
@@ -78,14 +79,18 @@ final class AppState: ObservableObject {
     @Published var matching = false
     @Published var waitNote = "正在找人也抱一下…"
 
-    @Published var stage: Stage = .entry
+    @Published var stage: Stage = .login
     @Published var currentScene: Int = 0
     @Published var partnerSkin: Skin = Skin(id: "m8", name: "外套", isSpecial: false)
     @Published var partnerPet: Pet = Pet.none
     @Published var myWord: String = ""
 
     /// 打开协议页之前在哪一屏
-    private var agreeReturn: Stage = .entry
+    private var agreeReturn: Stage = .login
+    /// 从「我的」进来选宠物时，返回回「我的」；否则返回首页
+    @Published var petPickReturn: Stage = .home
+    /// 从「我的」进来换形象时，选完回「我的」；首次流程里选完去选宠物
+    @Published var pickSkinReturn: Stage = .petPick
 
     init() {
         profile.relay = { [weak self] in
@@ -130,14 +135,21 @@ final class AppState: ObservableObject {
         if !agreed {
             stage = .agree
         } else if userID.isEmpty {
-            stage = .entry
+            stage = .login
         } else {
-            stage = .home
+            stage = nextOnboardingStage()
         }
 
         #if DEBUG
         applyDebugStageIfNeeded()
         #endif
+    }
+
+    /// 登录之后该去哪一屏：没选过人物先去选人物，没选过宠物再去选宠物，都齐了才进首页
+    func nextOnboardingStage() -> Stage {
+        if !profile.skinPicked { return .pickSkin }
+        if !profile.petPicked { return .petPick }
+        return .home
     }
 
     func refreshProfile() {
@@ -159,9 +171,8 @@ final class AppState: ObservableObject {
         if !profile.hasPet { profile.pet = "dog" }
         switch args[i + 1] {
         case "agree": stage = .agree; agreed = false
-        case "entry": stage = .entry
-        case "register": stage = .register
-        case "login": stage = .login
+        case "entry", "register", "login": stage = .login
+        case "pickSkin": stage = .pickSkin
         case "home": stage = .home
         case "wait": stage = .wait
         case "guess": stage = .guess
@@ -184,6 +195,18 @@ final class AppState: ObservableObject {
 
     func go(_ s: Stage) {
         if s == .agree { openAgreement(); return }
+        switch s {
+        case .entry, .register:
+            stage = .login
+            return
+        case .pickSkin:
+            // 从「我的」进来是换形象（选完回去），其余都是首次流程（选完去选宠物）
+            pickSkinReturn = (stage == .account) ? .account : .petPick
+        case .petPick:
+            petPickReturn = (stage == .account) ? .account : .home
+        default:
+            break
+        }
         stage = s
         if s == .home { AudioPlayer.shared.startBGMMenu() }
     }
@@ -194,7 +217,7 @@ final class AppState: ObservableObject {
     }
 
     func closeAgreement() {
-        stage = agreed ? agreeReturn : .entry
+        stage = agreed ? agreeReturn : .login
     }
 
     // MARK: - 协议
@@ -202,7 +225,7 @@ final class AppState: ObservableObject {
     func acceptAgreement() {
         agreed = true
         Defaults.agreed = true
-        stage = userID.isEmpty ? .entry : .home
+        stage = userID.isEmpty ? .login : nextOnboardingStage()
     }
 
     // MARK: - 登录
@@ -214,13 +237,13 @@ final class AppState: ObservableObject {
         needsSignIn = false
         Defaults.token = session.token
         Defaults.account = session.account
-        profile.phone = phone
-        profile.year = year.count == 4 ? year : (year.isEmpty ? profile.year : "2000")
-        profile.name = "抱抱用户"
+        if !phone.isEmpty { profile.phone = phone }
+        if year.count == 4 { profile.year = year }
+        if profile.name.isEmpty { profile.name = "抱抱用户" }
         profile.save()
         Haptics.success()
         AudioPlayer.shared.startBGMMenu()
-        stage = .home
+        stage = nextOnboardingStage()
     }
 
     func rememberAppleSub(_ sub: String) {
@@ -256,7 +279,11 @@ final class AppState: ObservableObject {
         account = ""
         isGuest = false
         needsSignIn = true
-        stage = .entry
+        // 下次登录重新走「选人物 → 选宠物」
+        profile.skinPicked = false
+        profile.petPicked = false
+        profile.save()
+        stage = .login
     }
 
     // MARK: - 形象 / 宠物
@@ -267,7 +294,6 @@ final class AppState: ObservableObject {
         profile.save()
         Haptics.tap()
     }
-
     func pickRandomSkin(side: String) {
         let pool = ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9",
                     "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9",
@@ -285,14 +311,33 @@ final class AppState: ObservableObject {
 
     func selectPet(_ pet: Pet) {
         profile.pet = pet.id
+        profile.petPicked = true
         profile.save()
         Haptics.tap()
     }
 
     func selectPet(id: String) {
         profile.pet = id
+        profile.petPicked = true
         profile.save()
         Haptics.tap()
+    }
+
+    /// 选人物页底部「就这个」：记下已选，接着去选宠物（或回「我的」）
+    func confirmSkin() {
+        profile.skinPicked = true
+        profile.save()
+        Haptics.success()
+        stage = pickSkinReturn == .account ? .account : .petPick
+    }
+
+    /// 选宠物页底部「就它了」：记下已选，进入首页
+    func confirmPet() {
+        profile.petPicked = true
+        profile.save()
+        Haptics.success()
+        stage = .home
+        AudioPlayer.shared.startBGMMenu()
     }
 
     func openPetHome() {
@@ -401,12 +446,16 @@ final class AppState: ObservableObject {
         switch stage {
         case .hug, .guess, .coop, .words:
             endHug()
-        case .after, .account, .petPick:
+        case .after, .account:
             stage = .home
+        case .pickSkin:
+            stage = pickSkinReturn == .account ? .account : .login
+        case .petPick:
+            stage = petPickReturn == .account ? .account : .home
         case .petHome, .checkin, .shop:
             stage = .petHome
         case .register, .login:
-            stage = .entry
+            stage = .login
         case .agree:
             closeAgreement()
         case .wait:

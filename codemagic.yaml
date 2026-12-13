@@ -17,7 +17,7 @@ workflows:
     environment:
       ios_signing:
         provisioning_profiles:
-          - Baoyixia AppStore
+          - Baoyixia AppStore SIWA
         certificates:
           - baoyixia-dist
       vars:
@@ -121,5 +121,6 @@ workflows:
     artifacts:
       - shots/*.png
       - logs/*.log
+
 
 

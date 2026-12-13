@@ -2,7 +2,9 @@
 //  PetPickView.swift
 //  抱一下 · iOS
 //
-//  安卓 buildPetPick：「带上我，我也想抱抱」气泡 + 宠物横排 16 格（最后是「不带」）。
+//  登录后的第二步：选宠物。
+//  安卓 buildPetPick 的 16 格（最后一格是「不带」），选好按「就它了」才进首页。
+//  从「我的 → 换一只宠物」进来时，选完回「我的」。
 //
 
 import SwiftUI
@@ -15,9 +17,27 @@ struct PetPickView: View {
             BX.PageBackground()
 
             VStack(spacing: 0) {
-                BX.BackLink(title: "返回") { app.go(.home) }
+                HStack {
+                    BX.BackLink(title: app.petPickReturn == .account ? "我的" : "返回") {
+                        app.goBack()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
 
-                Spacer(minLength: 0)
+                Text("选一只宠物")
+                    .font(.system(size: 26, weight: .bold))
+                    .kerning(2)
+                    .foregroundColor(BX.ink)
+
+                Text(app.petPickReturn == .account
+                     ? "换好之后，首页右下角就是它"
+                     : "第二步 · 挑一个陪你抱抱的")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(BX.sub)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
 
                 Text("带上我，我也想抱抱")
                     .font(.system(size: 13, weight: .bold))
@@ -41,16 +61,20 @@ struct PetPickView: View {
                 }
 
                 Spacer(minLength: 0)
+
+                BX.PrimaryButton(title: app.profile.pet == "none" ? "先不带，去抱一下" : "就它了，去抱一下") {
+                    app.confirmPet()
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 22)
             }
-            .padding(.bottom, 40)
         }
     }
 
     private func card(_ id: String) -> some View {
-        Button {
-            Haptics.tap()
+        let selected = app.profile.pet == id
+        return Button {
             app.selectPet(id: id)
-            app.go(.home)
         } label: {
             VStack(spacing: 0) {
                 Group {
@@ -74,15 +98,15 @@ struct PetPickView: View {
             .frame(width: 96)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(BX.c(0xFFFFFF, 0.70))
+                    .fill(selected ? BX.c(0xFFF1E9) : BX.c(0xFFFFFF, 0.70))
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(app.profile.pet == id ? BX.coral : BX.border.opacity(0.47),
-                                          lineWidth: app.profile.pet == id ? 1.6 : 1)
+                            .strokeBorder(selected ? BX.coral : BX.border.opacity(0.47),
+                                          lineWidth: selected ? 1.8 : 1)
                     )
             )
+            .scaleEffect(selected ? 1.03 : 1)
         }
         .buttonStyle(.plain)
     }
 }
-

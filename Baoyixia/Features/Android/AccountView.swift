@@ -49,15 +49,43 @@ struct AccountView: View {
                             .padding(.bottom, 4)
 
                         Text(app.profile.phone.isEmpty
-                             ? "未显示手机号"
+                             ? (app.appleSub.isEmpty ? "玩家信息" : "Apple 账号登录")
                              : API.mask(app.profile.phone))
                             .font(.system(size: 12.5))
                             .foregroundColor(BX.sub)
                     }
                     .frame(maxWidth: .infinity)
 
+                    // 玩家信息：形象 / 宠物 / 出生年份 / 积分
                     BX.Card(padding: 16) {
                         VStack(alignment: .leading, spacing: 0) {
+                            infoRow("我的形象", PetLexicon.skinLabel(app.profile.skin))
+                            Divider().overlay(BX.border.opacity(0.25)).padding(.vertical, 2)
+                            infoRow("我的宠物", app.profile.hasPet ? app.profile.petDisplayName : "没带宠物")
+                            Divider().overlay(BX.border.opacity(0.25)).padding(.vertical, 2)
+                            infoRow("出生年份", app.profile.year.isEmpty ? "没填" : app.profile.year)
+                            Divider().overlay(BX.border.opacity(0.25)).padding(.vertical, 2)
+                            infoRow("我的积分", "\(app.profile.points)")
+                        }
+                    }
+                    .padding(.top, 18)
+
+                    BX.Card(padding: 16) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Button {
+                                Haptics.tap()
+                                app.go(.pickSkin)
+                            } label: {
+                                Text("换一个形象")
+                                    .font(.system(size: 14))
+                                    .foregroundColor(BX.ink)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 12)
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider().overlay(BX.border.opacity(0.25))
+
                             Button {
                                 Haptics.tap()
                                 startRename()
@@ -76,7 +104,7 @@ struct AccountView: View {
                             .padding(.top, 12)
                         }
                     }
-                    .padding(.top, 20)
+                    .padding(.top, 14)
 
                     BX.GhostButton(title: "换一只宠物") {
                         app.go(.petPick)
@@ -116,6 +144,19 @@ struct AccountView: View {
     private var petRowText: String {
         guard app.profile.hasPet else { return "我的宠物：没带宠物" }
         return "我的宠物：\(app.profile.petDisplayName)　改名（卡×\(app.profile.renameCard)）"
+    }
+
+    private func infoRow(_ k: String, _ v: String) -> some View {
+        HStack {
+            Text(k)
+                .font(.system(size: 13.5))
+                .foregroundColor(BX.sub)
+            Spacer()
+            Text(v)
+                .font(.system(size: 13.5))
+                .foregroundColor(BX.ink)
+        }
+        .padding(.vertical, 10)
     }
 
     private func startRename() {

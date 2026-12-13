@@ -156,6 +156,9 @@ final class Profile: ObservableObject {
     @Published var skin: String = "f8"
     @Published var side: String = "f"
     @Published var pet: String = "none"
+    /// 是否真的自己选过（第一次登录必须选，不能默认替用户配一个）
+    @Published var skinPicked: Bool = false
+    @Published var petPicked: Bool = false
 
     // 宠物状态
     @Published var petFull: Int = 80
@@ -193,6 +196,8 @@ final class Profile: ObservableObject {
         skin = d.string(forKey: "bx.p.skin") ?? "f8"
         side = d.string(forKey: "bx.p.side") ?? "f"
         pet = d.string(forKey: "bx.p.pet") ?? "none"
+        skinPicked = d.bool(forKey: "bx.p.skinPicked")
+        petPicked = d.bool(forKey: "bx.p.petPicked")
         petFull = d.object(forKey: "bx.p.full") as? Int ?? 80
         petMood = d.object(forKey: "bx.p.mood") as? Int ?? 70
         petEnergy = d.object(forKey: "bx.p.energy") as? Int ?? 60
@@ -221,6 +226,8 @@ final class Profile: ObservableObject {
         d.set(skin, forKey: "bx.p.skin")
         d.set(side, forKey: "bx.p.side")
         d.set(pet, forKey: "bx.p.pet")
+        d.set(skinPicked, forKey: "bx.p.skinPicked")
+        d.set(petPicked, forKey: "bx.p.petPicked")
         d.set(petFull, forKey: "bx.p.full")
         d.set(petMood, forKey: "bx.p.mood")
         d.set(petEnergy, forKey: "bx.p.energy")

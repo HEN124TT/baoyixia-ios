@@ -50,12 +50,10 @@ struct RootView: View {
         switch app.stage {
         case .agree:
             AgreementView()
-        case .entry:
+        case .entry, .register, .login:
             EntryView()
-        case .register:
-            RegisterView()
-        case .login:
-            LoginView()
+        case .pickSkin:
+            PickSkinView()
         case .home:
             HomeView()
         case .wait:
