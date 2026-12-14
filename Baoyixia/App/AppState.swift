@@ -79,7 +79,9 @@ final class AppState: ObservableObject {
     @Published var matching = false
     @Published var waitNote = "正在找人也抱一下…"
 
-    @Published var stage: Stage = .login
+    @Published var stage: Stage = .login {
+        didSet { if stage != oldValue { syncAudioForStage() } }
+    }
     @Published var currentScene: Int = 0
     @Published var partnerSkin: Skin = Skin(id: "m8", name: "外套", isSpecial: false)
     @Published var partnerPet: Pet = Pet.none
@@ -193,6 +195,16 @@ final class AppState: ObservableObject {
 
     // MARK: - 路由
 
+    /// 声音只跟着「碰一下之后」的互动屏走，其余页面全静音
+    private func syncAudioForStage() {
+        switch stage {
+        case .wait, .guess, .coop, .words, .hug:
+            AudioPlayer.shared.syncInteractive(true)
+        default:
+            AudioPlayer.shared.syncInteractive(false)
+        }
+    }
+
     func go(_ s: Stage) {
         if s == .agree { openAgreement(); return }
         switch s {
@@ -208,7 +220,6 @@ final class AppState: ObservableObject {
             break
         }
         stage = s
-        if s == .home { AudioPlayer.shared.startBGMMenu() }
     }
 
     func openAgreement() {
@@ -242,7 +253,6 @@ final class AppState: ObservableObject {
         if profile.name.isEmpty { profile.name = "抱抱用户" }
         profile.save()
         Haptics.success()
-        AudioPlayer.shared.startBGMMenu()
         stage = nextOnboardingStage()
     }
 
@@ -265,7 +275,6 @@ final class AppState: ObservableObject {
         needsSignIn = false
         Defaults.guestChosen = true
         stage = .home
-        AudioPlayer.shared.startBGMMenu()
     }
 
     func signOut() {
@@ -337,7 +346,6 @@ final class AppState: ObservableObject {
         profile.save()
         Haptics.success()
         stage = .home
-        AudioPlayer.shared.startBGMMenu()
     }
 
     func openPetHome() {
@@ -366,7 +374,6 @@ final class AppState: ObservableObject {
 
     /// 首页圆按钮：放一下开场，再进等待页
     func playIntro(then action: @escaping () -> Void) {
-        AudioPlayer.shared.startBGMScene()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { action() }
     }
 
@@ -388,7 +395,6 @@ final class AppState: ObservableObject {
                 self.matching = false
                 if isReal {
                     self.stage = .guess
-                    AudioPlayer.shared.startBGMScene()
                 } else {
                     self.startHug(realPartner: false)
                 }
@@ -398,12 +404,10 @@ final class AppState: ObservableObject {
 
     func startCoop() {
         stage = .coop
-        AudioPlayer.shared.startBGMScene()
     }
 
     func startWords() {
         stage = .words
-        AudioPlayer.shared.startBGMScene()
     }
 
     func skipGuessToHug() {
@@ -431,7 +435,6 @@ final class AppState: ObservableObject {
         }
         myWord = ""
         stage = .hug
-        AudioPlayer.shared.startBGMScene()
     }
 
     /// 松开 → 抱完了（安卓 buildAfter）
@@ -439,7 +442,6 @@ final class AppState: ObservableObject {
         match.leave()
         matching = false
         stage = .after
-        AudioPlayer.shared.startBGMMenu()
     }
 
     func goBack() {

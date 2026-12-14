@@ -118,7 +118,6 @@ struct CoopScreen: View {
     // MARK: - 开局
 
     private func start() async {
-        AudioPlayer.shared.startBGMScene()
         guard let t = ticket else {
             startTicker()
             startWatchdog()

@@ -41,17 +41,18 @@ final class AudioPlayer {
 
     // MARK: - 播放
 
-    func startBGMMenu() {
+    /// 只有真正玩起来的那几屏（等待 / 猜 / 一起做件小事 / 写半句 / 拥抱）才放曲子。
+    /// 首页、注册登录、协议、选人物、选宠物、我的、宠物家、签到、小店一律安静。
+    func syncInteractive(_ on: Bool) {
         guard !muted else { return }
-        guard mode != .menu else { return }
-        mode = .menu
-        playNextSceneBGM(forceRestart: true)
-    }
-
-    func startBGMScene() {
-        guard !muted else { return }
-        mode = .scene
-        playNextSceneBGM(forceRestart: false)
+        if on {
+            // 同一段旅程里连着换屏时不切歌，一首曲子跟到底
+            guard mode != .scene || player == nil else { return }
+            mode = .scene
+            playNextSceneBGM(forceRestart: false)
+        } else {
+            stop()
+        }
     }
 
     /// 仅 DEBUG：截图 workflow 用 `-byxNoAudio` 启动时调用，整段不碰 AVAudioPlayer

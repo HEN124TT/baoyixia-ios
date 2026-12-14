@@ -49,6 +49,6 @@ struct AfterView: View {
             }
             .padding(.bottom, 40)
         }
-        .onAppear { AudioPlayer.shared.startBGMMenu() }
+        
     }
 }

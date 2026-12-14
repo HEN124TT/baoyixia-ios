@@ -145,7 +145,7 @@ struct EntryView: View {
         }
         .bxToast($toast)
         .onDisappear { seconds = 0 }
-        .onAppear { AudioPlayer.shared.startBGMMenu() }
+        
     }
 
     private var wechatRow: some View {

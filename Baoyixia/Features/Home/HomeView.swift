@@ -198,7 +198,6 @@ struct HomeView: View {
             }
         }
         .onAppear {
-            AudioPlayer.shared.startBGMMenu()
             app.refreshProfile()
         }
     }
