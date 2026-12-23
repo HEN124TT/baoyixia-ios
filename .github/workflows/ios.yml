@@ -3,10 +3,6 @@ name: iOS Build & Upload
 on:
   workflow_dispatch:
 
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   release:
     name: Signed archive → App Store Connect
