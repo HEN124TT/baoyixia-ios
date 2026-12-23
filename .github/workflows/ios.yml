@@ -6,7 +6,7 @@ on:
 jobs:
   release:
     name: Signed archive → App Store Connect
-    runs-on: macos-14
+    runs-on: macos-13
     timeout-minutes: 60
 
     steps:
