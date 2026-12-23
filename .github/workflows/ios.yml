@@ -51,7 +51,7 @@ jobs:
           security list-keychains -d user -s build.keychain $EXISTING
 
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp /tmp/byx.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/byx.mobileprovision
+          cp signing/Baoyixia_AppStore.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/byx.mobileprovision
 
           security find-identity -v -p codesigning build.keychain
 
