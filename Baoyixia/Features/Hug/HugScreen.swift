@@ -22,6 +22,7 @@ struct HugScreen: View {
     @State private var captionSeed = 0
     @State private var showRPS = false
     @State private var rpsWins = 0
+    @State private var showSafety = false
 
     private var spec: SceneSpec { SceneTable.spec(app.currentScene) }
 
@@ -48,9 +49,28 @@ struct HugScreen: View {
                 .ignoresSafeArea()
                 .onTapGesture { pat() }
 
-            VStack(spacing: 0) {
+            VStack(spacing: 6) {
                 captionBubble
                     .padding(.top, 8)
+                // 对方递来的话一旦出现在旁白里，就给一个就地举报 / 立即移除的入口
+                if !app.match.partnerSaid.isEmpty, caption == app.match.partnerSaid {
+                    Button {
+                        Haptics.tap()
+                        showSafety = true
+                    } label: {
+                        Label("举报 / 移除这条", systemImage: "flag")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.90))
+                                    .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
@@ -161,6 +181,36 @@ struct HugScreen: View {
             .accessibilityLabel("返回首页")
             .padding(.leading, 8)
             .padding(.top, 4)
+        }
+        .overlay(alignment: .topTrailing) {
+            Button {
+                Haptics.tap()
+                showSafety = true
+            } label: {
+                Label("安全", systemImage: "shield.lefthalf.filled")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                    .padding(.horizontal, 11)
+                    .frame(height: 32)
+                    .background(
+                        Capsule()
+                            .fill(Color.white.opacity(0.88))
+                            .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478).opacity(0.5), lineWidth: 1))
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("安全中心：举报或拉黑")
+            .padding(.trailing, 12)
+            .padding(.top, 6)
+        }
+        .sheet(isPresented: $showSafety) {
+            SafetySheet(ticket: app.match.currentTicket ?? "") { msg in
+                leaving = true
+                stopShake()
+                app.abortSession()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Task { @MainActor in Notice.show(msg) } }
+            }
+            .environmentObject(app)
         }
         .sheet(isPresented: $showSay) {
             SaySheet { text in

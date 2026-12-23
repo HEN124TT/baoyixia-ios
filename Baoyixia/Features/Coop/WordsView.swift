@@ -19,6 +19,7 @@ struct WordsView: View {
     @State private var pollLeft = 26
     @State private var leaving = false
     @State private var toast: String?
+    @State private var showSafety = false
 
     private var ticket: String? { app.match.currentTicket }
 
@@ -54,6 +55,24 @@ struct WordsView: View {
                     }
                     .accessibilityLabel("返回首页")
                     Spacer()
+                    // Guideline 1.2：任何互动页都能一键举报 / 拉黑 / 立即移除内容
+                    Button {
+                        Haptics.tap()
+                        showSafety = true
+                    } label: {
+                        Label("安全中心", systemImage: "shield.lefthalf.filled")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                            .padding(.horizontal, 12)
+                            .frame(height: 34)
+                            .background(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.88))
+                                    .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478).opacity(0.5), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("安全中心：举报或拉黑")
                 }
                 .padding(.horizontal, 8)
                 .padding(.top, 4)
@@ -75,6 +94,14 @@ struct WordsView: View {
             }
         }
         .edgeBack { leave() }
+        .sheet(isPresented: $showSafety) {
+            SafetySheet(ticket: ticket ?? "") { msg in
+                leaving = true
+                app.abortSession()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Task { @MainActor in Notice.show(msg) } }
+            }
+            .environmentObject(app)
+        }
     }
 
     private var card: some View {
@@ -101,6 +128,29 @@ struct WordsView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 18)
                     .padding(.bottom, 10)
+
+                HStack(spacing: 18) {
+                    Button {
+                        Haptics.tap()
+                        showSafety = true
+                    } label: {
+                        Label("举报这句", systemImage: "flag")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Color(red: 0.612, green: 0.541, blue: 0.502))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        Haptics.tap()
+                        showSafety = true
+                    } label: {
+                        Label("拉黑对方", systemImage: "hand.raised")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Color(red: 0.612, green: 0.541, blue: 0.502))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.bottom, 4)
 
                 Button {
                     Haptics.success()

@@ -295,6 +295,40 @@ final class AppState: ObservableObject {
         stage = .login
     }
 
+    // MARK: - 举报 / 拉黑 / 删除账号（Guideline 1.2 & 5.1.1(v)）
+
+    /// 举报、拉黑或「立即移除内容」之后：马上清掉这一局并回首页
+    func abortSession() {
+        match.cancel()
+        matching = false
+        waitNote = "正在找人也抱一下…"
+        myWord = ""
+        stage = .home
+    }
+
+    /// 真正删除账号：服务端抹掉这个账号的全部数据，本机也清空，回到登录页
+    func deleteAccount() async -> Bool {
+        let token = userID
+        let ok = await API.shared.deleteAccount(token: token)
+        guard ok else { return false }
+        match.cancel()
+        Defaults.token = nil
+        Defaults.account = nil
+        Defaults.appleSub = nil
+        Defaults.guestChosen = false
+        Defaults.mySkin = nil
+        Defaults.myPet = nil
+        IdentityStore.clear()
+        profile.wipe()
+        userID = ""
+        account = ""
+        appleSub = ""
+        isGuest = false
+        needsSignIn = true
+        stage = .login
+        return true
+    }
+
     // MARK: - 形象 / 宠物
 
     func pickSkin(id: String, side: String) {

@@ -14,6 +14,8 @@ struct AccountView: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var showQuit = false
+    @State private var showDeleteConfirm = false
+    @State private var deleting = false
     @State private var toast: String?
     @State private var alertText: String?
 
@@ -113,6 +115,32 @@ struct AccountView: View {
                         showQuit = true
                     }
                     .padding(.top, 16)
+
+                    // Guideline 5.1.1(v)：App 内直接删除账号（不是停用，是真删）
+                    Button {
+                        Haptics.tap()
+                        showDeleteConfirm = true
+                    } label: {
+                        Text(deleting ? "正在删除账号…" : "永久删除账号")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(BX.c(0xC0392B))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(
+                                Capsule()
+                                    .fill(BX.c(0xFFFFFF, 0.70))
+                                    .overlay(Capsule().strokeBorder(BX.c(0xC0392B, 0.30), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(deleting)
+                    .padding(.top, 12)
+
+                    Text("举报或投诉：214197796@qq.com　·　我们会在 24 小时内处理")
+                        .font(.system(size: 12))
+                        .foregroundColor(BX.faint)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 14)
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 24)
@@ -136,6 +164,12 @@ struct AccountView: View {
         .confirmationDialog("退出后需要重新登录，确定退出？", isPresented: $showQuit, titleVisibility: .visible) {
             Button("退出", role: .destructive) { app.signOut() }
             Button("算了", role: .cancel) { }
+        }
+        .alert("永久删除账号", isPresented: $showDeleteConfirm) {
+            Button("取消", role: .cancel) { }
+            Button("永久删除", role: .destructive) { deleteAccountNow() }
+        } message: {
+            Text("删除后，你的账号、配对记录、聊天内容、宠物与积分等全部数据会被永久清除，无法恢复。此操作不是退出登录。")
         }
     }
 
@@ -166,6 +200,20 @@ struct AccountView: View {
         }
         newName = app.profile.petName
         renaming = true
+    }
+
+    private func deleteAccountNow() {
+        guard !deleting else { return }
+        deleting = true
+        Task {
+            let ok = await app.deleteAccount()
+            await MainActor.run {
+                deleting = false
+                if !ok {
+                    toast = "删除没成功，检查网络后再试一次"
+                }
+            }
+        }
     }
 
     private func saveRename() {

@@ -34,6 +34,7 @@ struct CoopScreen: View {
     @State private var bubbleShownAt: TimeInterval = 0
     @State private var leaving = false
     @State private var ticker: Task<Void, Never>?
+    @State private var showSafety = false
 
     /// 每个场景两个人加起来要点多少下（与安卓 NEED 一致）
     private static let need: [Int] = [0, 14, 16, 12, 3, 14, 16]
@@ -85,6 +86,25 @@ struct CoopScreen: View {
 
                     Spacer()
 
+                    Button {
+                        Haptics.tap()
+                        showSafety = true
+                    } label: {
+                        Label("安全", systemImage: "shield.lefthalf.filled")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.541, green: 0.294, blue: 0.180))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.90))
+                                    .overlay(Capsule().strokeBorder(Color(red: 0.878, green: 0.659, blue: 0.478).opacity(0.5), lineWidth: 1))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("安全中心：举报或拉黑")
+                    .padding(.trailing, 6)
+
                     Button { leave() } label: {
                         Text("先走了")
                             .font(.system(size: 12.5, weight: .semibold))
@@ -113,6 +133,15 @@ struct CoopScreen: View {
             ticker = nil
         }
         .edgeBack { leave() }
+        .sheet(isPresented: $showSafety) {
+            SafetySheet(ticket: ticket ?? "") { msg in
+                leaving = true
+                ticker?.cancel()
+                app.abortSession()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Task { @MainActor in Notice.show(msg) } }
+            }
+            .environmentObject(app)
+        }
     }
 
     // MARK: - 开局

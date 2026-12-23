@@ -247,6 +247,43 @@ final class Profile: ObservableObject {
         relay?()
     }
 
+    /// 删除账号时把本机档案全部抹掉（含形象、宠物、签到、积分）
+    func wipe() {
+        let keys = [
+            "bx.p.name", "bx.p.phone", "bx.p.year", "bx.p.petName", "bx.p.skin", "bx.p.side", "bx.p.pet",
+            "bx.p.skinPicked", "bx.p.petPicked", "bx.p.full", "bx.p.mood", "bx.p.energy", "bx.p.meet",
+            "bx.p.wins", "bx.p.losses", "bx.p.petLastSeen", "bx.p.food", "bx.p.points", "bx.p.pkToday",
+            "bx.p.pkBonus", "bx.p.lastPkDate", "bx.p.mask", "bx.p.lastCheckin", "bx.p.renameCard", "bx.p.renameAt"
+        ]
+        keys.forEach { d.removeObject(forKey: $0) }
+        name = "抱抱用户"
+        phone = ""
+        year = ""
+        petName = ""
+        skin = "f8"
+        side = "f"
+        pet = "none"
+        skinPicked = false
+        petPicked = false
+        petFull = 80
+        petMood = 70
+        petEnergy = 60
+        petMeet = 0
+        petWins = 0
+        petLosses = 0
+        petLastSeen = ""
+        food = 0
+        points = 0
+        pkToday = 0
+        pkBonus = 0
+        lastPkDate = ""
+        checkinMask = 0
+        lastCheckin = ""
+        renameCard = 0
+        petLastRename = ""
+        relay?()
+    }
+
     // MARK: 日期
 
     static func dayString(_ date: Date = Date()) -> String {

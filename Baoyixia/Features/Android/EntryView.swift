@@ -114,6 +114,12 @@ struct EntryView: View {
                     }
                     .buttonStyle(.plain)
 
+                    Text("我们对骚扰、辱骂、色情、广告等不良内容与滥用行为零容忍；互动中可随时一键举报、拉黑或移除内容。")
+                        .font(.system(size: 11))
+                        .foregroundColor(BX.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 6)
+
                     BX.PrimaryButton(title: busy ? "正在验证验证码…" : "注册 / 登录", enabled: !busy && !appleBusy) {
                         Task { await submit() }
                     }
@@ -125,8 +131,6 @@ struct EntryView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 16)
                         .padding(.bottom, 10)
-
-                    wechatRow
 
                     appleButton
                         .padding(.top, 10)
@@ -146,24 +150,6 @@ struct EntryView: View {
         .bxToast($toast)
         .onDisappear { seconds = 0 }
         
-    }
-
-    private var wechatRow: some View {
-        Button {
-            toast = "微信登录还没签约，敬请期待"
-        } label: {
-            Text("微信登录")
-                .font(.system(size: 15))
-                .foregroundColor(BX.c(0x07C160))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(
-                    Capsule()
-                        .fill(BX.c(0x07C160, 0.07))
-                        .overlay(Capsule().strokeBorder(BX.c(0x07C160, 0.5), lineWidth: 1))
-                )
-        }
-        .buttonStyle(.plain)
     }
 
     /// Apple 登录按钮：走 ASAuthorizationController，点下去一定会弹 Apple 的系统授权确认框

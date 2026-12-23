@@ -83,6 +83,30 @@ final class API {
         _ = try? await send("/api/forget", ["token": token])
     }
 
+    // MARK: - 举报 / 拉黑 / 删除账号（Guideline 1.2 & 5.1.1(v)）
+
+    /// 举报对方内容：服务端记录并在 24 小时内处理，同时立刻作废当前这一局
+    @discardableResult
+    func report(ticket: String, token: String, reason: String, text: String) async -> Bool {
+        let obj = (try? await send("/api/report",
+                                   ["ticket": ticket, "token": token, "reason": reason, "text": text])) ?? [:]
+        return obj["ok"] as? Bool == true
+    }
+
+    /// 拉黑对方：之后永远不会再匹配到这个人，同时立刻结束当前这一局
+    @discardableResult
+    func block(ticket: String, token: String) async -> Bool {
+        let obj = (try? await send("/api/block", ["ticket": ticket, "token": token])) ?? [:]
+        return obj["ok"] as? Bool == true
+    }
+
+    /// 真正删除账号：服务端抹掉该账号全部登录凭证、配对、拉黑与举报记录
+    @discardableResult
+    func deleteAccount(token: String) async -> Bool {
+        let obj = (try? await send("/api/account/delete", ["token": token])) ?? [:]
+        return obj["ok"] as? Bool == true
+    }
+
     static func mask(_ phone: String) -> String {
         guard phone.count == 11 else { return phone }
         return phone.prefix(3) + "****" + phone.suffix(4)
