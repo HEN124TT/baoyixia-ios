@@ -10,7 +10,7 @@ concurrency:
 jobs:
   release:
     name: Signed archive → App Store Connect
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
